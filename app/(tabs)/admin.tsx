@@ -16,8 +16,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
-import { SAMPLE_PRODUCTS, CATEGORIES, formatPrice } from "@/lib/data";
+import { SAMPLE_PRODUCTS, CATEGORIES, formatPrice, findProductByBarcode } from "@/lib/data";
 import type { Product } from "@/contexts/CartContext";
+import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 
 const PRODUCTS_STORAGE_KEY = "@ferreteria_pos_products";
 
@@ -56,6 +57,7 @@ interface ProductFormData {
   price: string;
   stock: string;
   description: string;
+  barcode: string;
 }
 
 const EMPTY_FORM: ProductFormData = {
@@ -66,6 +68,7 @@ const EMPTY_FORM: ProductFormData = {
   price: "",
   stock: "",
   description: "",
+  barcode: "",
 };
 
 export default function AdminScreen() {
@@ -76,6 +79,28 @@ export default function AdminScreen() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [form, setForm] = useState<ProductFormData>(EMPTY_FORM);
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
+  const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
+
+  const handleAdminBarcodeScanned = useCallback((barcode: string) => {
+    setShowBarcodeScanner(false);
+    // Check if product already exists
+    const existing = findProductByBarcode(barcode);
+    if (existing) {
+      Alert.alert(
+        "⚠️ Código ya registrado",
+        `Este código ya pertenece a:\n"${existing.name}"\n\n¿Deseas usarlo de todas formas?`,
+        [
+          { text: "Cancelar", style: "cancel" },
+          { text: "Usar de todas formas", onPress: () => setForm((f) => ({ ...f, barcode })) },
+        ]
+      );
+    } else {
+      setForm((f) => ({ ...f, barcode }));
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+    }
+  }, []);
 
   const filteredProducts = useMemo(() => {
     if (!searchQuery.trim()) return products;
@@ -104,6 +129,7 @@ export default function AdminScreen() {
       price: (product.price / 100).toFixed(2),
       stock: product.stock.toString(),
       description: product.description ?? "",
+      barcode: product.barcode ?? "",
     });
     setShowForm(true);
   }, []);
@@ -425,6 +451,31 @@ export default function AdminScreen() {
                 />
               </View>
 
+              {/* Barcode field */}
+              <View style={styles.formField}>
+                <Text style={[styles.formLabel, { color: colors.muted }]}>Código de barras</Text>
+                <View style={styles.barcodeRow}>
+                  <TextInput
+                    style={[styles.formInput, styles.barcodeInput, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.background }]}
+                    placeholder="Ej: FERR000021 o escanear 📷"
+                    placeholderTextColor={colors.muted}
+                    value={form.barcode}
+                    onChangeText={(t) => setForm((f) => ({ ...f, barcode: t }))}
+                    autoCapitalize="characters"
+                    returnKeyType="done"
+                  />
+                  <TouchableOpacity
+                    style={[styles.barcodeScanBtn, { backgroundColor: colors.primary }]}
+                    onPress={() => setShowBarcodeScanner(true)}
+                  >
+                    <Text style={styles.barcodeScanBtnText}>📷</Text>
+                  </TouchableOpacity>
+                </View>
+                {form.barcode ? (
+                  <Text style={[styles.barcodePreview, { color: colors.success }]}>✅ Código: {form.barcode}</Text>
+                ) : null}
+              </View>
+
               <TouchableOpacity
                 style={[styles.saveBtn, { backgroundColor: colors.primary }]}
                 onPress={handleSave}
@@ -463,6 +514,15 @@ export default function AdminScreen() {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {/* Barcode Scanner for admin form */}
+      <BarcodeScannerModal
+        visible={showBarcodeScanner}
+        onClose={() => setShowBarcodeScanner(false)}
+        onScanned={handleAdminBarcodeScanned}
+        title="Escanear código de producto"
+        subtitle="Apunta la cámara al código de barras del producto"
+      />
     </ScreenContainer>
   );
 }
@@ -727,5 +787,28 @@ const styles = StyleSheet.create({
   categoryOptionText: {
     fontSize: 15,
     fontWeight: "600",
+  },
+  barcodeRow: {
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+  },
+  barcodeInput: {
+    flex: 1,
+  },
+  barcodeScanBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  barcodeScanBtnText: {
+    fontSize: 20,
+  },
+  barcodePreview: {
+    fontSize: 12,
+    fontWeight: "600",
+    fontFamily: "monospace",
   },
 });

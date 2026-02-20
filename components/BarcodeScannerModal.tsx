@@ -18,6 +18,10 @@ interface BarcodeScannerModalProps {
   visible: boolean;
   onClose: () => void;
   onScanned: (barcode: string) => void;
+  /** When true, scanner stays open after each scan and accumulates items */
+  continuous?: boolean;
+  /** Called with all scanned barcodes when user taps "Agregar todos" in continuous mode */
+  onBatchScanned?: (barcodes: string[]) => void;
   title?: string;
   subtitle?: string;
 }
@@ -29,6 +33,8 @@ export function BarcodeScannerModal({
   visible,
   onClose,
   onScanned,
+  continuous = false,
+  onBatchScanned,
   title = "Escanear código",
   subtitle = "Apunta la cámara al código de barras del producto",
 }: BarcodeScannerModalProps) {
@@ -36,12 +42,15 @@ export function BarcodeScannerModal({
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [lastScanned, setLastScanned] = useState<string | null>(null);
+  // Continuous mode: list of scanned barcodes
+  const [batchList, setBatchList] = useState<string[]>([]);
 
-  // Reset scanned state when modal opens
+  // Reset state when modal opens
   useEffect(() => {
     if (visible) {
       setScanned(false);
       setLastScanned(null);
+      setBatchList([]);
     }
   }, [visible]);
 
@@ -55,19 +64,35 @@ export function BarcodeScannerModal({
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
 
-      // Small delay to show the scanned result before closing
-      setTimeout(() => {
-        onScanned(data);
-        setScanned(false);
-      }, 600);
+      if (continuous) {
+        // In continuous mode: add to batch list and re-enable scanner after short delay
+        setBatchList((prev) => [...prev, data]);
+        setTimeout(() => {
+          setScanned(false);
+          setLastScanned(null);
+        }, 800);
+      } else {
+        // Single mode: close after scan
+        setTimeout(() => {
+          onScanned(data);
+          setScanned(false);
+        }, 600);
+      }
     },
-    [scanned, onScanned]
+    [scanned, onScanned, continuous]
   );
 
   const handleRescan = useCallback(() => {
     setScanned(false);
     setLastScanned(null);
   }, []);
+
+  const handleBatchDone = useCallback(() => {
+    if (onBatchScanned && batchList.length > 0) {
+      onBatchScanned(batchList);
+    }
+    onClose();
+  }, [batchList, onBatchScanned, onClose]);
 
   // Web fallback — camera scanning not available
   if (Platform.OS === "web") {
@@ -194,18 +219,34 @@ export function BarcodeScannerModal({
 
             {/* Bottom info panel */}
             <View style={styles.bottomPanel}>
+              {/* Continuous mode: batch counter */}
+              {continuous && batchList.length > 0 && (
+                <View style={styles.batchCounter}>
+                  <Text style={styles.batchCounterText}>
+                    ✅ {batchList.length} código{batchList.length !== 1 ? "s" : ""} escaneado{batchList.length !== 1 ? "s" : ""}
+                  </Text>
+                  <Text style={styles.batchCounterSub} numberOfLines={1}>
+                    {batchList.slice(-2).join(" · ")}{batchList.length > 2 ? " · ..." : ""}
+                  </Text>
+                </View>
+              )}
+
               {scanned && lastScanned ? (
                 <View style={styles.scannedResult}>
                   <Text style={styles.scannedLabel}>Código detectado:</Text>
                   <Text style={styles.scannedCode} numberOfLines={1}>
                     {lastScanned}
                   </Text>
-                  <Text style={styles.scannedStatus}>Buscando producto...</Text>
+                  <Text style={styles.scannedStatus}>
+                    {continuous ? "⏳ Procesando..." : "Buscando producto..."}
+                  </Text>
                 </View>
               ) : (
                 <View style={styles.scanHint}>
                   <Text style={styles.scanHintText}>
-                    📦 Apunta al código de barras del producto
+                    {continuous
+                      ? "📦 Escanea todos los productos y luego toca \"Agregar todos\""
+                      : "📦 Apunta al código de barras del producto"}
                   </Text>
                   <Text style={styles.scanHintSub}>
                     Compatible con EAN-13, Code128, QR y más
@@ -213,13 +254,31 @@ export function BarcodeScannerModal({
                 </View>
               )}
 
-              {scanned && (
+              {/* Continuous mode: Add all button */}
+              {continuous ? (
                 <TouchableOpacity
-                  style={styles.rescanButton}
-                  onPress={handleRescan}
+                  style={[
+                    styles.batchDoneButton,
+                    batchList.length === 0 && styles.batchDoneButtonDisabled,
+                  ]}
+                  onPress={handleBatchDone}
+                  disabled={batchList.length === 0}
                 >
-                  <Text style={styles.rescanButtonText}>Escanear otro</Text>
+                  <Text style={styles.batchDoneButtonText}>
+                    {batchList.length === 0
+                      ? "Escanea al menos un producto"
+                      : `➕ Agregar ${batchList.length} al carrito`}
+                  </Text>
                 </TouchableOpacity>
+              ) : (
+                scanned && (
+                  <TouchableOpacity
+                    style={styles.rescanButton}
+                    onPress={handleRescan}
+                  >
+                    <Text style={styles.rescanButtonText}>Escanear otro</Text>
+                  </TouchableOpacity>
+                )
               )}
             </View>
           </View>
@@ -510,5 +569,42 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 15,
     fontWeight: "700",
+  },
+  // Continuous / batch mode
+  batchCounter: {
+    backgroundColor: "rgba(0, 166, 81, 0.25)",
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    alignItems: "center",
+    gap: 2,
+    width: "100%",
+  },
+  batchCounterText: {
+    color: "#00E676",
+    fontSize: 15,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+  batchCounterSub: {
+    color: "rgba(255,255,255,0.6)",
+    fontSize: 11,
+    textAlign: "center",
+  },
+  batchDoneButton: {
+    backgroundColor: "#00A651",
+    paddingHorizontal: 28,
+    paddingVertical: 14,
+    borderRadius: 24,
+    width: "100%",
+    alignItems: "center",
+  },
+  batchDoneButtonDisabled: {
+    backgroundColor: "rgba(255,255,255,0.15)",
+  },
+  batchDoneButtonText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "800",
   },
 });

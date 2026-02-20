@@ -74,3 +74,25 @@
 - [x] Manejo de permisos de cámara
 - [x] Fallback para web (sin cámara nativa)
 - [x] Agregar barcodes a todos los productos de muestra (FERR000001-FERR000020)
+
+## Sugerencias v1.2
+
+### PDF de Ticket de Venta
+- [x] Instalar expo-print y expo-sharing
+- [x] Crear función generateTicketHTML con datos de la venta
+- [x] Botón "Compartir ticket" en pantalla de venta completada
+- [x] Incluir: folio, fecha, productos, subtotal, IVA, total, método de pago
+- [x] Compartir via sistema nativo (WhatsApp, correo, etc.)
+
+### Escáner en Panel de Administración
+- [x] Botón 📷 en formulario de agregar/editar producto
+- [x] Al escanear, pre-llenar campo de código de barras
+- [x] Verificar si el código ya existe en el catálogo
+- [x] Alerta si el producto ya está registrado
+
+### Modo de Escaneo Continuo
+- [x] Prop continuo en BarcodeScannerModal
+- [x] Lista de productos escaneados dentro del modal
+- [x] Contador de items escaneados en tiempo real
+- [x] Botón "Agregar todos al carrito" al finalizar
+- [x] Botón de modo continuo (📦) en header del carrito

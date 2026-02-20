@@ -19,6 +19,7 @@ import { useColors } from "@/hooks/use-colors";
 import { useCart, type CartItem } from "@/contexts/CartContext";
 import { formatPrice, findProductByBarcode } from "@/lib/data";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
+import { printAndShareTicket, generateFolio, type TicketData } from "@/lib/ticket";
 
 const PAYMENT_METHODS = [
   { id: "cash", label: "Efectivo", icon: "💵" },
@@ -118,7 +119,12 @@ export default function CartScreen() {
   const [showCheckout, setShowCheckout] = useState(false);
   const [saleCompleted, setSaleCompleted] = useState(false);
   const [lastSaleTotal, setLastSaleTotal] = useState(0);
+  const [lastSaleItems, setLastSaleItems] = useState<typeof items>([]);
+  const [lastFolio, setLastFolio] = useState("");
   const [scannerVisible, setScannerVisible] = useState(false);
+  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+
+  const [continuousScannerVisible, setContinuousScannerVisible] = useState(false);
 
   const handleBarcodeScanned = useCallback((barcode: string) => {
     setScannerVisible(false);
@@ -152,6 +158,28 @@ export default function CartScreen() {
     }
   }, [addToCart]);
 
+  const handleBatchScanned = useCallback((barcodes: string[]) => {
+    setContinuousScannerVisible(false);
+    let added = 0;
+    let notFound = 0;
+    let noStock = 0;
+    barcodes.forEach((barcode) => {
+      const found = findProductByBarcode(barcode);
+      if (!found) { notFound++; return; }
+      if (found.stock === 0) { noStock++; return; }
+      addToCart(found);
+      added++;
+    });
+    if (Platform.OS !== "web") {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+    const lines: string[] = [];
+    if (added > 0) lines.push(`✅ ${added} producto${added !== 1 ? "s" : ""} agregado${added !== 1 ? "s" : ""}`);
+    if (noStock > 0) lines.push(`⚠️ ${noStock} sin stock`);
+    if (notFound > 0) lines.push(`❌ ${notFound} no encontrado${notFound !== 1 ? "s" : ""}`);
+    Alert.alert("Escaneo completado", lines.join("\n"));
+  }, [addToCart]);
+
   const handleCheckout = useCallback(() => {
     if (items.length === 0) return;
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -160,11 +188,29 @@ export default function CartScreen() {
 
   const handleConfirmSale = useCallback(() => {
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const folio = generateFolio();
     setLastSaleTotal(total);
+    setLastSaleItems([...items]);
+    setLastFolio(folio);
     clearCart();
     setShowCheckout(false);
     setSaleCompleted(true);
-  }, [total, clearCart]);
+  }, [total, items, clearCart]);
+
+  const handleShareTicket = useCallback(async () => {
+    setIsGeneratingPDF(true);
+    const ticketData: TicketData = {
+      folio: lastFolio,
+      date: new Date(),
+      items: lastSaleItems,
+      subtotal: Math.round(lastSaleTotal / 1.16),
+      tax: lastSaleTotal - Math.round(lastSaleTotal / 1.16),
+      total: lastSaleTotal,
+      paymentMethod: PAYMENT_METHODS.find((m) => m.id === selectedPayment)?.label ?? "Efectivo",
+    };
+    await printAndShareTicket(ticketData);
+    setIsGeneratingPDF(false);
+  }, [lastFolio, lastSaleItems, lastSaleTotal, selectedPayment]);
 
   const handleRequestInvoice = useCallback(() => {
     setShowCheckout(false);
@@ -182,6 +228,7 @@ export default function CartScreen() {
         <View style={styles.successContainer}>
           <Text style={styles.successEmoji}>✅</Text>
           <Text style={[styles.successTitle, { color: colors.success }]}>¡Venta completada!</Text>
+          <Text style={[styles.successFolio, { color: colors.muted }]}>Folio: {lastFolio}</Text>
           <Text style={[styles.successAmount, { color: colors.foreground }]}>
             {formatPrice(lastSaleTotal)}
           </Text>
@@ -189,6 +236,16 @@ export default function CartScreen() {
             Pago con {PAYMENT_METHODS.find((m) => m.id === selectedPayment)?.label}
           </Text>
           <View style={styles.successActions}>
+            {/* PDF Ticket Button */}
+            <TouchableOpacity
+              style={[styles.ticketBtn, { backgroundColor: colors.accent }]}
+              onPress={handleShareTicket}
+              disabled={isGeneratingPDF}
+            >
+              <Text style={styles.ticketBtnText}>
+                {isGeneratingPDF ? "⏳ Generando PDF..." : "🧾 Compartir ticket PDF"}
+              </Text>
+            </TouchableOpacity>
             <TouchableOpacity
               style={[styles.successBtn, { backgroundColor: colors.primary }]}
               onPress={() => setSaleCompleted(false)}
@@ -228,6 +285,12 @@ export default function CartScreen() {
             onPress={() => setScannerVisible(true)}
           >
             <Text style={styles.scanHeaderBtnText}>📷</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.scanHeaderBtn, { backgroundColor: "rgba(255,255,255,0.35)" }]}
+            onPress={() => setContinuousScannerVisible(true)}
+          >
+            <Text style={styles.scanHeaderBtnText}>📦</Text>
           </TouchableOpacity>
           {itemCount > 0 && (
             <TouchableOpacity onPress={() => {
@@ -362,13 +425,24 @@ export default function CartScreen() {
         </View>
       </Modal>
 
-      {/* Barcode Scanner Modal */}
+      {/* Barcode Scanner Modal (single) */}
       <BarcodeScannerModal
         visible={scannerVisible}
         onClose={() => setScannerVisible(false)}
         onScanned={handleBarcodeScanned}
         title="Agregar al carrito"
         subtitle="Escanea el código de barras del producto"
+      />
+
+      {/* Continuous Barcode Scanner Modal */}
+      <BarcodeScannerModal
+        visible={continuousScannerVisible}
+        onClose={() => setContinuousScannerVisible(false)}
+        onScanned={handleBarcodeScanned}
+        continuous
+        onBatchScanned={handleBatchScanned}
+        title="Escaneo rápido múltiple"
+        subtitle="Escanea varios productos y agrégalos todos al carrito"
       />
     </ScreenContainer>
   );
@@ -671,6 +745,22 @@ const styles = StyleSheet.create({
   },
   successTitle: {
     fontSize: 26,
+    fontWeight: "800",
+  },
+  successFolio: {
+    fontSize: 13,
+    fontWeight: "600",
+    letterSpacing: 1,
+    fontFamily: "monospace",
+  },
+  ticketBtn: {
+    paddingVertical: 16,
+    borderRadius: 14,
+    alignItems: "center",
+  },
+  ticketBtnText: {
+    color: "#FFFFFF",
+    fontSize: 16,
     fontWeight: "800",
   },
   successAmount: {
