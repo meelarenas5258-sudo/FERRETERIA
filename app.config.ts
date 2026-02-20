@@ -28,11 +28,10 @@ const schemeFromBundleId = `manus${timestamp}`;
 
 const env = {
   // App branding - update these values directly (do not use env vars)
-  appName: "Ferretería POS Mobile",
+  appName: "Ferretería POS",
   appSlug: "ferreteria-pos-mobile",
-  // S3 URL of the app logo - set this to the URL returned by generate_image when creating custom logo
-  // Leave empty to use the default icon from assets/images/icon.png
-  logoUrl: "",
+  // S3 URL of the app logo
+  logoUrl: "https://private-us-east-1.manuscdn.com/sessionFile/KH6Vq9npn6WYqzdyRRwrze/sandbox/bRvppQ3gbGp25ypb8ziSRm-img-1_1771618844000_na1fn_YXBwLWljb24.png",
   scheme: schemeFromBundleId,
   iosBundleId: bundleId,
   androidPackage: bundleId,

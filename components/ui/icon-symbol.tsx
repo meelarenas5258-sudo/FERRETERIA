@@ -9,21 +9,52 @@ type IconMapping = Record<SymbolViewProps["name"], ComponentProps<typeof Materia
 type IconSymbolName = keyof typeof MAPPING;
 
 /**
- * Add your SF Symbols to Material Icons mappings here.
- * - see Material Icons in the [Icons Directory](https://icons.expo.fyi).
- * - see SF Symbols in the [SF Symbols](https://developer.apple.com/sf-symbols/) app.
+ * SF Symbols to Material Icons mappings for Ferretería POS
  */
 const MAPPING = {
+  // Navigation
   "house.fill": "home",
+  "cart.fill": "shopping-cart",
+  "doc.text.fill": "receipt",
+  "gearshape.fill": "settings",
+  "chart.bar.fill": "bar-chart",
+  // Actions
+  "plus": "add",
+  "minus": "remove",
+  "trash.fill": "delete",
+  "pencil": "edit",
+  "magnifyingglass": "search",
+  "xmark": "close",
+  "checkmark": "check",
+  "checkmark.circle.fill": "check-circle",
+  "arrow.left": "arrow-back",
+  "arrow.right": "arrow-forward",
   "paperplane.fill": "send",
-  "chevron.left.forwardslash.chevron.right": "code",
+  // Products
+  "tag.fill": "local-offer",
+  "cube.fill": "inventory",
+  "barcode": "qr-code",
+  "camera.fill": "camera-alt",
+  // Finance
+  "creditcard.fill": "credit-card",
+  "banknote.fill": "payments",
+  "dollarsign.circle.fill": "attach-money",
+  // Status
+  "exclamationmark.triangle.fill": "warning",
+  "info.circle.fill": "info",
+  "bell.fill": "notifications",
+  // Misc
+  "person.fill": "person",
   "chevron.right": "chevron-right",
+  "chevron.left.forwardslash.chevron.right": "code",
+  "ellipsis": "more-horiz",
+  "square.and.arrow.up": "share",
+  "printer.fill": "print",
+  "envelope.fill": "email",
 } as IconMapping;
 
 /**
  * An icon component that uses native SF Symbols on iOS, and Material Icons on Android and web.
- * This ensures a consistent look across platforms, and optimal resource usage.
- * Icon `name`s are based on SF Symbols and require manual mapping to Material Icons.
  */
 export function IconSymbol({
   name,
