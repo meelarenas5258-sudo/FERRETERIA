@@ -17,7 +17,8 @@ import { router } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
 import { useCart, type CartItem } from "@/contexts/CartContext";
-import { formatPrice } from "@/lib/data";
+import { formatPrice, findProductByBarcode } from "@/lib/data";
+import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 
 const PAYMENT_METHODS = [
   { id: "cash", label: "Efectivo", icon: "💵" },
@@ -112,11 +113,44 @@ function CartItemRow({ item }: { item: CartItem }) {
 
 export default function CartScreen() {
   const colors = useColors();
-  const { items, itemCount, subtotal, tax, total, clearCart } = useCart();
+  const { items, itemCount, subtotal, tax, total, clearCart, addToCart } = useCart();
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethod>("cash");
   const [showCheckout, setShowCheckout] = useState(false);
   const [saleCompleted, setSaleCompleted] = useState(false);
   const [lastSaleTotal, setLastSaleTotal] = useState(0);
+  const [scannerVisible, setScannerVisible] = useState(false);
+
+  const handleBarcodeScanned = useCallback((barcode: string) => {
+    setScannerVisible(false);
+    const found = findProductByBarcode(barcode);
+    if (found) {
+      if (found.stock === 0) {
+        Alert.alert("Sin stock", `"${found.name}" no tiene stock disponible.`);
+        return;
+      }
+      addToCart(found);
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      Alert.alert(
+        "✅ Producto agregado",
+        `${found.name}\n${formatPrice(found.price)}`,
+        [
+          { text: "Seguir escaneando", onPress: () => setScannerVisible(true) },
+          { text: "Listo" },
+        ]
+      );
+    } else {
+      Alert.alert(
+        "Producto no encontrado",
+        `Código: ${barcode}\n\nEste producto no está en el catálogo.`,
+        [
+          { text: "Escanear otro", onPress: () => setScannerVisible(true) },
+          { text: "Cancelar", style: "cancel" },
+        ]
+      );
+    }
+  }, [addToCart]);
 
   const handleCheckout = useCallback(() => {
     if (items.length === 0) return;
@@ -182,17 +216,30 @@ export default function CartScreen() {
     <ScreenContainer containerClassName="bg-background">
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.primary }]}>
-        <Text style={styles.headerTitle}>Carrito de Venta</Text>
-        {itemCount > 0 && (
-          <TouchableOpacity onPress={() => {
-            Alert.alert("Limpiar carrito", "¿Deseas eliminar todos los productos?", [
-              { text: "Cancelar", style: "cancel" },
-              { text: "Limpiar", style: "destructive", onPress: clearCart },
-            ]);
-          }}>
-            <Text style={styles.clearCartText}>Limpiar</Text>
+        <View style={styles.headerLeft}>
+          <Text style={styles.headerTitle}>Carrito de Venta</Text>
+          {itemCount > 0 && (
+            <Text style={styles.headerCount}>{itemCount} producto{itemCount !== 1 ? "s" : ""}</Text>
+          )}
+        </View>
+        <View style={styles.headerRight}>
+          <TouchableOpacity
+            style={styles.scanHeaderBtn}
+            onPress={() => setScannerVisible(true)}
+          >
+            <Text style={styles.scanHeaderBtnText}>📷</Text>
           </TouchableOpacity>
-        )}
+          {itemCount > 0 && (
+            <TouchableOpacity onPress={() => {
+              Alert.alert("Limpiar carrito", "¿Deseas eliminar todos los productos?", [
+                { text: "Cancelar", style: "cancel" },
+                { text: "Limpiar", style: "destructive", onPress: clearCart },
+              ]);
+            }}>
+              <Text style={styles.clearCartText}>Limpiar</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {items.length === 0 ? (
@@ -200,13 +247,19 @@ export default function CartScreen() {
           <Text style={styles.emptyEmoji}>🛒</Text>
           <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Carrito vacío</Text>
           <Text style={[styles.emptySubtitle, { color: colors.muted }]}>
-            Agrega productos desde el catálogo
+            Agrega productos desde el catálogo o escanea un código de barras
           </Text>
           <TouchableOpacity
-            style={[styles.goShopBtn, { backgroundColor: colors.primary }]}
+            style={[styles.scanEmptyBtn, { backgroundColor: colors.accent }]}
+            onPress={() => setScannerVisible(true)}
+          >
+            <Text style={[styles.goShopBtnText, { color: "#FFFFFF" }]}>📷 Escanear código de barras</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.goShopBtn, { borderColor: colors.primary, borderWidth: 2 }]}
             onPress={() => router.push("/" as any)}
           >
-            <Text style={styles.goShopBtnText}>Ver catálogo</Text>
+            <Text style={[styles.goShopBtnText, { color: colors.primary }]}>Ver catálogo</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -308,6 +361,15 @@ export default function CartScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Barcode Scanner Modal */}
+      <BarcodeScannerModal
+        visible={scannerVisible}
+        onClose={() => setScannerVisible(false)}
+        onScanned={handleBarcodeScanned}
+        title="Agregar al carrito"
+        subtitle="Escanea el código de barras del producto"
+      />
     </ScreenContainer>
   );
 }
@@ -320,10 +382,41 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 16,
   },
+  headerLeft: {
+    flex: 1,
+    gap: 2,
+  },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   headerTitle: {
     fontSize: 20,
     fontWeight: "800",
     color: "#FFFFFF",
+  },
+  headerCount: {
+    fontSize: 12,
+    color: "rgba(255,255,255,0.75)",
+    fontWeight: "500",
+  },
+  scanHeaderBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  scanHeaderBtnText: {
+    fontSize: 18,
+  },
+  scanEmptyBtn: {
+    marginTop: 4,
+    paddingHorizontal: 28,
+    paddingVertical: 14,
+    borderRadius: 14,
   },
   clearCartText: {
     color: "rgba(255,255,255,0.8)",
@@ -472,7 +565,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   goShopBtnText: {
-    color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "700",
   },

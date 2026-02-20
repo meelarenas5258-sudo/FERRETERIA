@@ -62,3 +62,15 @@
 - [x] Tests para validación RFC
 - [x] Tests para generación CFDI XML
 - [x] Tests para formateo de precios
+
+## Lector de Código de Barras
+- [x] Instalar expo-camera
+- [x] Crear componente BarcodeScanner modal reutilizable
+- [x] Integrar botón de escáner en pantalla POS (catálogo)
+- [x] Integrar botón de escáner en pantalla Carrito
+- [x] Buscar producto por código de barras escaneado
+- [x] Agregar al carrito automáticamente al escanear
+- [x] Feedback háptico y visual al escanear
+- [x] Manejo de permisos de cámara
+- [x] Fallback para web (sin cámara nativa)
+- [x] Agregar barcodes a todos los productos de muestra (FERR000001-FERR000020)

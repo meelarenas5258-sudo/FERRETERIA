@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Pressable,
   Platform,
+  Alert,
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -16,7 +17,8 @@ import { router } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
 import { useCart } from "@/contexts/CartContext";
-import { CATEGORIES, SAMPLE_PRODUCTS, formatPrice, searchProducts, type Category } from "@/lib/data";
+import { CATEGORIES, SAMPLE_PRODUCTS, formatPrice, searchProducts, findProductByBarcode, type Category } from "@/lib/data";
+import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import type { Product } from "@/contexts/CartContext";
 
 function ProductCard({ product }: { product: Product }) {
@@ -101,9 +103,10 @@ function ProductCard({ product }: { product: Product }) {
 
 export default function CatalogScreen() {
   const colors = useColors();
-  const { itemCount, total } = useCart();
+  const { itemCount, total, addToCart } = useCart();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<Category>("Todos");
+  const [scannerVisible, setScannerVisible] = useState(false);
 
   const filteredProducts = useMemo(
     () => searchProducts(searchQuery, selectedCategory),
@@ -116,6 +119,52 @@ export default function CatalogScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
   }, []);
+
+  const handleBarcodeScanned = useCallback((barcode: string) => {
+    setScannerVisible(false);
+
+    // Search product by exact barcode
+    const found = findProductByBarcode(barcode);
+
+    if (found) {
+      if (found.stock === 0) {
+        Alert.alert(
+          "Sin stock",
+          `"${found.name}" no tiene stock disponible.`,
+          [{ text: "OK" }]
+        );
+        return;
+      }
+      addToCart(found);
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      Alert.alert(
+        "✅ Producto agregado",
+        `${found.name}\n${formatPrice(found.price)}`,
+        [
+          { text: "Seguir escaneando", onPress: () => setScannerVisible(true) },
+          { text: "Ver carrito", onPress: () => router.push("/cart" as any) },
+        ]
+      );
+    } else {
+      // Try to find by partial match or show not found
+      Alert.alert(
+        "Producto no encontrado",
+        `Código escaneado: ${barcode}\n\nEste producto no está en el catálogo. ¿Deseas buscarlo manualmente?`,
+        [
+          {
+            text: "Buscar",
+            onPress: () => {
+              setSearchQuery(barcode);
+            },
+          },
+          { text: "Escanear otro", onPress: () => setScannerVisible(true) },
+          { text: "Cancelar", style: "cancel" },
+        ]
+      );
+    }
+  }, [addToCart]);
 
   const renderProduct = useCallback(
     ({ item }: { item: Product }) => <ProductCard product={item} />,
@@ -133,15 +182,26 @@ export default function CatalogScreen() {
             <Text style={styles.headerTitle}>Ferretería POS</Text>
             <Text style={styles.headerSubtitle}>Punto de Venta</Text>
           </View>
-          {itemCount > 0 && (
+          <View style={styles.headerActions}>
+            {/* Barcode scanner button */}
             <TouchableOpacity
-              style={styles.cartSummary}
-              onPress={() => router.push("/cart" as any)}
+              style={styles.scanBtn}
+              onPress={() => setScannerVisible(true)}
             >
-              <Text style={styles.cartSummaryText}>🛒 {itemCount} items</Text>
-              <Text style={styles.cartSummaryTotal}>{formatPrice(total)}</Text>
+              <Text style={styles.scanBtnIcon}>📷</Text>
+              <Text style={styles.scanBtnText}>Escanear</Text>
             </TouchableOpacity>
-          )}
+
+            {itemCount > 0 && (
+              <TouchableOpacity
+                style={styles.cartSummary}
+                onPress={() => router.push("/cart" as any)}
+              >
+                <Text style={styles.cartSummaryText}>🛒 {itemCount}</Text>
+                <Text style={styles.cartSummaryTotal}>{formatPrice(total)}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
 
         {/* Search bar */}
@@ -156,9 +216,13 @@ export default function CatalogScreen() {
             returnKeyType="search"
             clearButtonMode="while-editing"
           />
-          {searchQuery.length > 0 && (
+          {searchQuery.length > 0 ? (
             <TouchableOpacity onPress={() => setSearchQuery("")}>
               <Text style={styles.clearIcon}>✕</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity onPress={() => setScannerVisible(true)}>
+              <Text style={styles.barcodeIcon}>▦</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -203,6 +267,12 @@ export default function CatalogScreen() {
           {selectedCategory !== "Todos" ? ` en ${selectedCategory}` : ""}
           {searchQuery ? ` para "${searchQuery}"` : ""}
         </Text>
+        <TouchableOpacity
+          style={[styles.scanFabSmall, { backgroundColor: colors.accent }]}
+          onPress={() => setScannerVisible(true)}
+        >
+          <Text style={styles.scanFabSmallText}>📷 Escanear código</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Product grid */}
@@ -223,8 +293,23 @@ export default function CatalogScreen() {
             <Text style={[styles.emptySubtitle, { color: colors.muted }]}>
               No se encontraron productos para tu búsqueda
             </Text>
+            <TouchableOpacity
+              style={[styles.emptyScanBtn, { backgroundColor: colors.primary }]}
+              onPress={() => setScannerVisible(true)}
+            >
+              <Text style={styles.emptyScanBtnText}>📷 Escanear código de barras</Text>
+            </TouchableOpacity>
           </View>
         }
+      />
+
+      {/* Barcode Scanner Modal */}
+      <BarcodeScannerModal
+        visible={scannerVisible}
+        onClose={() => setScannerVisible(false)}
+        onScanned={handleBarcodeScanned}
+        title="Escanear producto"
+        subtitle="Apunta al código de barras para agregar al carrito"
       />
     </ScreenContainer>
   );
@@ -252,6 +337,27 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "rgba(255,255,255,0.75)",
     marginTop: 1,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  scanBtn: {
+    backgroundColor: "rgba(255,255,255,0.2)",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    alignItems: "center",
+    gap: 2,
+  },
+  scanBtnIcon: {
+    fontSize: 18,
+  },
+  scanBtnText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "700",
   },
   cartSummary: {
     backgroundColor: "rgba(255,255,255,0.2)",
@@ -292,6 +398,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
   },
+  barcodeIcon: {
+    color: "rgba(255,255,255,0.8)",
+    fontSize: 20,
+    fontWeight: "700",
+  },
   categoryContainer: {
     borderBottomWidth: 1,
   },
@@ -313,10 +424,23 @@ const styles = StyleSheet.create({
   resultsBar: {
     paddingHorizontal: 16,
     paddingVertical: 8,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   resultsText: {
     fontSize: 12,
     fontWeight: "500",
+  },
+  scanFabSmall: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+  },
+  scanFabSmallText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "700",
   },
   productGrid: {
     paddingHorizontal: 12,
@@ -429,5 +553,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: "center",
     paddingHorizontal: 32,
+  },
+  emptyScanBtn: {
+    marginTop: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  emptyScanBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "700",
   },
 });

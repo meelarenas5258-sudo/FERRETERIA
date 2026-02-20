@@ -237,6 +237,57 @@ describe("Price Formatting", () => {
   });
 });
 
+// ─── Barcode Lookup Tests ────────────────────────────────────────────────────
+
+const SAMPLE_PRODUCTS_TEST = [
+  { id: 1, name: "Llave de paso 1/2\" Urrea", category: "Plomería", price: 18900, stock: 45, barcode: "FERR000001" },
+  { id: 2, name: "Tubo PVC 1/2\" x 6m Amanco", category: "PVC", price: 8500, stock: 120, barcode: "FERR000002" },
+  { id: 3, name: "Tubo cobre 1/2\" x 3m", category: "Cobre", price: 32000, stock: 0, barcode: "FERR000003" },
+];
+
+function findProductByBarcode(barcode: string) {
+  const normalized = barcode.trim();
+  return SAMPLE_PRODUCTS_TEST.find(
+    (p) => p.barcode === normalized || p.barcode?.toLowerCase() === normalized.toLowerCase()
+  );
+}
+
+describe("Barcode Product Lookup", () => {
+  it("should find a product by exact barcode", () => {
+    const found = findProductByBarcode("FERR000001");
+    expect(found).toBeDefined();
+    expect(found?.name).toBe("Llave de paso 1/2\" Urrea");
+  });
+
+  it("should find a product by lowercase barcode", () => {
+    const found = findProductByBarcode("ferr000002");
+    expect(found).toBeDefined();
+    expect(found?.id).toBe(2);
+  });
+
+  it("should find a product with leading/trailing whitespace", () => {
+    const found = findProductByBarcode("  FERR000001  ");
+    expect(found).toBeDefined();
+    expect(found?.id).toBe(1);
+  });
+
+  it("should return undefined for unknown barcode", () => {
+    const found = findProductByBarcode("UNKNOWN999");
+    expect(found).toBeUndefined();
+  });
+
+  it("should return undefined for empty barcode", () => {
+    const found = findProductByBarcode("");
+    expect(found).toBeUndefined();
+  });
+
+  it("should detect out-of-stock product", () => {
+    const found = findProductByBarcode("FERR000003");
+    expect(found).toBeDefined();
+    expect(found?.stock).toBe(0);
+  });
+});
+
 // ─── CFDI XML Generation Tests ────────────────────────────────────────────
 
 function generateCFDIXML(params: {

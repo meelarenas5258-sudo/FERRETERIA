@@ -252,7 +252,7 @@ export function getProductsByCategory(category: Category): Product[] {
   return SAMPLE_PRODUCTS.filter((p) => p.category === category);
 }
 
-// Search products
+// Search products (also matches barcode)
 export function searchProducts(query: string, category: Category = "Todos"): Product[] {
   const base = getProductsByCategory(category);
   if (!query.trim()) return base;
@@ -262,6 +262,15 @@ export function searchProducts(query: string, category: Category = "Todos"): Pro
       p.name.toLowerCase().includes(q) ||
       p.category.toLowerCase().includes(q) ||
       (p.type && p.type.toLowerCase().includes(q)) ||
-      (p.size && p.size.toLowerCase().includes(q))
+      (p.size && p.size.toLowerCase().includes(q)) ||
+      (p.barcode && p.barcode.toLowerCase().includes(q))
+  );
+}
+
+// Find product by exact barcode
+export function findProductByBarcode(barcode: string): Product | undefined {
+  const normalized = barcode.trim();
+  return SAMPLE_PRODUCTS.find(
+    (p) => p.barcode === normalized || p.barcode?.toLowerCase() === normalized.toLowerCase()
   );
 }
