@@ -1,5 +1,7 @@
-import React, { createContext, useContext, useEffect, useReducer, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useReducer, useCallback, useMemo } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+
+// ─── Types ───────────────────────────────────────────────────────────────────
 
 export interface Product {
   id: number;
@@ -17,10 +19,21 @@ export interface Product {
 export interface CartItem {
   product: Product;
   quantity: number;
+  /** Per-item discount in cents (applied before global discount) */
+  itemDiscount?: number;
+}
+
+export type DiscountType = "percent" | "amount";
+
+export interface Discount {
+  type: DiscountType;
+  value: number; // percent 0-100 OR amount in cents
+  code?: string; // optional promo code label
 }
 
 interface CartState {
   items: CartItem[];
+  discount: Discount | null;
   isLoaded: boolean;
 }
 
@@ -28,8 +41,12 @@ type CartAction =
   | { type: "ADD_ITEM"; product: Product }
   | { type: "REMOVE_ITEM"; productId: number }
   | { type: "UPDATE_QUANTITY"; productId: number; quantity: number }
+  | { type: "SET_ITEM_DISCOUNT"; productId: number; discount: number }
+  | { type: "SET_GLOBAL_DISCOUNT"; discount: Discount | null }
   | { type: "CLEAR_CART" }
-  | { type: "LOAD_CART"; items: CartItem[] };
+  | { type: "LOAD_CART"; items: CartItem[]; discount: Discount | null };
+
+// ─── Reducer ─────────────────────────────────────────────────────────────────
 
 function cartReducer(state: CartState, action: CartAction): CartState {
   switch (action.type) {
@@ -71,58 +88,88 @@ function cartReducer(state: CartState, action: CartAction): CartState {
         ),
       };
     }
+    case "SET_ITEM_DISCOUNT":
+      return {
+        ...state,
+        items: state.items.map((item) =>
+          item.product.id === action.productId
+            ? { ...item, itemDiscount: action.discount }
+            : item
+        ),
+      };
+    case "SET_GLOBAL_DISCOUNT":
+      return { ...state, discount: action.discount };
     case "CLEAR_CART":
-      return { ...state, items: [] };
+      return { ...state, items: [], discount: null };
     case "LOAD_CART":
-      return { ...state, items: action.items, isLoaded: true };
+      return { ...state, items: action.items, discount: action.discount, isLoaded: true };
     default:
       return state;
   }
 }
 
+// ─── Context Value ────────────────────────────────────────────────────────────
+
 interface CartContextValue {
   items: CartItem[];
   itemCount: number;
-  subtotal: number;
-  tax: number;
-  total: number;
+  subtotal: number;       // sum of (price * qty) for all items, before discounts
+  itemDiscountTotal: number; // sum of per-item discounts
+  globalDiscount: number; // global discount amount in cents
+  discountTotal: number;  // total discount (item + global) in cents
+  discountedSubtotal: number; // subtotal after all discounts
+  tax: number;            // IVA 16% on discountedSubtotal
+  total: number;          // discountedSubtotal + tax
+  discount: Discount | null;
   addToCart: (product: Product) => void;
   removeFromCart: (productId: number) => void;
   updateQuantity: (productId: number, quantity: number) => void;
+  setItemDiscount: (productId: number, discountCents: number) => void;
+  setGlobalDiscount: (discount: Discount | null) => void;
   clearCart: () => void;
   isInCart: (productId: number) => boolean;
   getItemQuantity: (productId: number) => number;
 }
 
-const CartContext = createContext<CartContextValue | null>(null);
+// ─── Provider ─────────────────────────────────────────────────────────────────
 
-const CART_STORAGE_KEY = "@ferreteria_pos_cart";
+const CartContext = createContext<CartContextValue | null>(null);
+const CART_STORAGE_KEY = "@ferreteria_pos_cart_v2";
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(cartReducer, { items: [], isLoaded: false });
+  const [state, dispatch] = useReducer(cartReducer, {
+    items: [],
+    discount: null,
+    isLoaded: false,
+  });
 
-  // Load cart from AsyncStorage on mount
+  // Load from AsyncStorage on mount
   useEffect(() => {
     AsyncStorage.getItem(CART_STORAGE_KEY).then((data) => {
       if (data) {
         try {
-          const items = JSON.parse(data) as CartItem[];
-          dispatch({ type: "LOAD_CART", items });
+          const parsed = JSON.parse(data) as { items: CartItem[]; discount: Discount | null };
+          dispatch({ type: "LOAD_CART", items: parsed.items ?? [], discount: parsed.discount ?? null });
         } catch {
-          dispatch({ type: "LOAD_CART", items: [] });
+          dispatch({ type: "LOAD_CART", items: [], discount: null });
         }
       } else {
-        dispatch({ type: "LOAD_CART", items: [] });
+        dispatch({ type: "LOAD_CART", items: [], discount: null });
       }
     });
   }, []);
 
-  // Persist cart to AsyncStorage whenever it changes
+  // Persist to AsyncStorage whenever cart changes
   useEffect(() => {
     if (state.isLoaded) {
-      AsyncStorage.setItem(CART_STORAGE_KEY, JSON.stringify(state.items));
+      AsyncStorage.setItem(
+        CART_STORAGE_KEY,
+        JSON.stringify({ items: state.items, discount: state.discount })
+      );
     }
-  }, [state.items, state.isLoaded]);
+  }, [state.items, state.discount, state.isLoaded]);
+
+  // ─── Actions ───────────────────────────────────────────────────────────────
 
   const addToCart = useCallback((product: Product) => {
     dispatch({ type: "ADD_ITEM", product });
@@ -134,6 +181,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const updateQuantity = useCallback((productId: number, quantity: number) => {
     dispatch({ type: "UPDATE_QUANTITY", productId, quantity });
+  }, []);
+
+  const setItemDiscount = useCallback((productId: number, discountCents: number) => {
+    dispatch({ type: "SET_ITEM_DISCOUNT", productId, discount: discountCents });
+  }, []);
+
+  const setGlobalDiscount = useCallback((discount: Discount | null) => {
+    dispatch({ type: "SET_GLOBAL_DISCOUNT", discount });
   }, []);
 
   const clearCart = useCallback(() => {
@@ -151,14 +206,35 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [state.items]
   );
 
-  // Calculations (prices in centavos, display in pesos)
-  const subtotal = state.items.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
-    0
+  // ─── Calculations ──────────────────────────────────────────────────────────
+
+  const subtotal = useMemo(
+    () => state.items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
+    [state.items]
   );
-  const tax = Math.round(subtotal * 0.16);
-  const total = subtotal + tax;
-  const itemCount = state.items.reduce((sum, item) => sum + item.quantity, 0);
+
+  const itemDiscountTotal = useMemo(
+    () => state.items.reduce((sum, item) => sum + (item.itemDiscount ?? 0) * item.quantity, 0),
+    [state.items]
+  );
+
+  const globalDiscount = useMemo(() => {
+    if (!state.discount) return 0;
+    const base = subtotal - itemDiscountTotal;
+    if (state.discount.type === "percent") {
+      return Math.round(base * (state.discount.value / 100));
+    }
+    return Math.min(state.discount.value, base);
+  }, [state.discount, subtotal, itemDiscountTotal]);
+
+  const discountTotal = itemDiscountTotal + globalDiscount;
+  const discountedSubtotal = Math.max(0, subtotal - discountTotal);
+  const tax = Math.round(discountedSubtotal * 0.16);
+  const total = discountedSubtotal + tax;
+  const itemCount = useMemo(
+    () => state.items.reduce((sum, item) => sum + item.quantity, 0),
+    [state.items]
+  );
 
   return (
     <CartContext.Provider
@@ -166,11 +242,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         items: state.items,
         itemCount,
         subtotal,
+        itemDiscountTotal,
+        globalDiscount,
+        discountTotal,
+        discountedSubtotal,
         tax,
         total,
+        discount: state.discount,
         addToCart,
         removeFromCart,
         updateQuantity,
+        setItemDiscount,
+        setGlobalDiscount,
         clearCart,
         isInCart,
         getItemQuantity,

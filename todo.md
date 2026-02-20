@@ -96,3 +96,30 @@
 - [x] Contador de items escaneados en tiempo real
 - [x] Botón "Agregar todos al carrito" al finalizar
 - [x] Botón de modo continuo (📦) en header del carrito
+
+## Sugerencias v1.3
+
+### Historial de Ventas
+- [x] Crear contexto SalesHistoryContext con AsyncStorage
+- [x] Guardar cada venta completada con folio, fecha, items, total, método de pago
+- [x] Pantalla de historial con lista de ventas ordenadas por fecha
+- [x] Búsqueda por folio, fecha o monto
+- [x] Detalle de venta con opción de reabrir ticket PDF
+- [x] Estadísticas rápidas: ventas del día, semana, mes
+
+### Descuentos y Promociones
+- [x] Campo de descuento por porcentaje o monto fijo en carrito
+- [x] Descuento por producto individual (soporte en CartContext)
+- [x] Descuento global al total del carrito
+- [x] Vista previa del descuento antes de aplicar
+- [x] Código de promoción (cupón) opcional
+- [x] Resumen de descuentos en pantalla de checkout y ticket
+
+### Sincronización en la Nube
+- [x] Leer server/README.md para entender el backend
+- [x] Crear esquema de base de datos: products, sales, sale_items
+- [x] Ejecutar migración de base de datos (drizzle)
+- [x] Crear tRPC routes para sales.create, sales.recent, products.list, products.upsert
+- [x] Hook useCloudSync para sincronizar ventas locales al servidor
+- [x] Indicador de estado de sincronización en pantalla de reportes
+- [x] Marcar ventas como sincronizadas tras éxito en la nube

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -10,6 +10,8 @@ import {
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
 import { SAMPLE_PRODUCTS, formatPrice } from "@/lib/data";
+import { useCloudSync } from "@/hooks/use-cloud-sync";
+import { useSalesHistory } from "@/contexts/SalesHistoryContext";
 
 // Mock sales data for demonstration
 const MOCK_HOURLY_SALES = [
@@ -64,21 +66,42 @@ type Period = "today" | "week" | "month";
 export default function ReportsScreen() {
   const colors = useColors();
   const [period, setPeriod] = useState<Period>("today");
+  const { sales: realSales } = useSalesHistory();
+  const { syncStatus, lastSyncTime, syncPendingSales, pendingCount } = useCloudSync();
 
   const periodMultiplier = period === "today" ? 1 : period === "week" ? 7 : 30;
 
-  const totalSales = MOCK_HOURLY_SALES.reduce((sum, h) => sum + h.amount, 0) * periodMultiplier;
-  const transactionCount = MOCK_RECENT_TRANSACTIONS.length * periodMultiplier;
-  const avgTicket = Math.round(totalSales / transactionCount);
+  // Use real sales data when available, fallback to mock for demo
+  const realTotalSales = realSales.reduce((sum, s) => sum + s.total, 0);
+  const totalSales = realSales.length > 0
+    ? realTotalSales
+    : MOCK_HOURLY_SALES.reduce((sum, h) => sum + h.amount, 0) * periodMultiplier;
+  const transactionCount = realSales.length > 0 ? realSales.length : MOCK_RECENT_TRANSACTIONS.length * periodMultiplier;
+  const avgTicket = transactionCount > 0 ? Math.round(totalSales / transactionCount) : 0;
 
   const maxHourlySales = Math.max(...MOCK_HOURLY_SALES.map((h) => h.amount));
+
+  const syncStatusLabel = syncStatus === "syncing" ? "⏳ Sincronizando..."
+    : syncStatus === "success" ? `✅ Sincronizado${lastSyncTime ? ` · ${lastSyncTime.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}` : ""}`
+    : syncStatus === "error" ? "⚠️ Error de sincronización"
+    : pendingCount > 0 ? `☁️ ${pendingCount} pendiente${pendingCount !== 1 ? "s" : ""}`
+    : "☁️ En la nube";
 
   return (
     <ScreenContainer containerClassName="bg-background">
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.primary }]}>
-        <Text style={styles.headerTitle}>Reportes y Ventas</Text>
-        <Text style={styles.headerSubtitle}>Dashboard del negocio</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle}>Reportes y Ventas</Text>
+          <Text style={styles.headerSubtitle}>Dashboard del negocio</Text>
+        </View>
+        <TouchableOpacity
+          style={[styles.syncBtn, { backgroundColor: "rgba(255,255,255,0.2)" }]}
+          onPress={syncPendingSales}
+          disabled={syncStatus === "syncing"}
+        >
+          <Text style={styles.syncBtnText}>{syncStatusLabel}</Text>
+        </TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
@@ -424,6 +447,20 @@ const styles = StyleSheet.create({
   },
   txMeta: {
     fontSize: 11,
+  },
+  syncBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    maxWidth: 180,
+  },
+  syncBtnText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "700",
+    textAlign: "center",
   },
   txTotal: {
     fontSize: 14,

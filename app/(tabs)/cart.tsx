@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -10,16 +10,18 @@ import {
   ScrollView,
   Alert,
   Platform,
+  TextInput,
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
-import { useCart, type CartItem } from "@/contexts/CartContext";
+import { useCart, type CartItem, type DiscountType } from "@/contexts/CartContext";
 import { formatPrice, findProductByBarcode } from "@/lib/data";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import { printAndShareTicket, generateFolio, type TicketData } from "@/lib/ticket";
+import { useSalesHistory } from "@/contexts/SalesHistoryContext";
 
 const PAYMENT_METHODS = [
   { id: "cash", label: "Efectivo", icon: "💵" },
@@ -114,17 +116,23 @@ function CartItemRow({ item }: { item: CartItem }) {
 
 export default function CartScreen() {
   const colors = useColors();
-  const { items, itemCount, subtotal, tax, total, clearCart, addToCart } = useCart();
+  const {
+    items, itemCount, subtotal, discountTotal, discountedSubtotal, tax, total,
+    discount, setGlobalDiscount, setItemDiscount, clearCart, addToCart
+  } = useCart();
+  const { addSale } = useSalesHistory();
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethod>("cash");
   const [showCheckout, setShowCheckout] = useState(false);
   const [saleCompleted, setSaleCompleted] = useState(false);
-  const [lastSaleTotal, setLastSaleTotal] = useState(0);
-  const [lastSaleItems, setLastSaleItems] = useState<typeof items>([]);
-  const [lastFolio, setLastFolio] = useState("");
+  const [lastSale, setLastSale] = useState<{ total: number; items: typeof items; folio: string; discount: number } | null>(null);
   const [scannerVisible, setScannerVisible] = useState(false);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
-
   const [continuousScannerVisible, setContinuousScannerVisible] = useState(false);
+  // Discount UI state
+  const [showDiscountModal, setShowDiscountModal] = useState(false);
+  const [discountInput, setDiscountInput] = useState("");
+  const [discountType, setDiscountType] = useState<DiscountType>("percent");
+  const [promoCode, setPromoCode] = useState("");
 
   const handleBarcodeScanned = useCallback((barcode: string) => {
     setScannerVisible(false);
@@ -186,31 +194,71 @@ export default function CartScreen() {
     setShowCheckout(true);
   }, [items]);
 
-  const handleConfirmSale = useCallback(() => {
+  const handleConfirmSale = useCallback(async () => {
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const folio = generateFolio();
-    setLastSaleTotal(total);
-    setLastSaleItems([...items]);
-    setLastFolio(folio);
+    const saleItems = [...items];
+    const saleTotal = total;
+    const saleDiscount = discountTotal;
+    const saleSub = discountedSubtotal;
+    const saleTax = tax;
     clearCart();
     setShowCheckout(false);
+    // Save to history
+    const saved = await addSale({
+      date: new Date().toISOString(),
+      items: saleItems,
+      subtotal: saleSub,
+      discount: saleDiscount,
+      tax: saleTax,
+      total: saleTotal,
+      paymentMethod: selectedPayment,
+    });
+    setLastSale({ total: saleTotal, items: saleItems, folio: saved.folio, discount: saleDiscount });
     setSaleCompleted(true);
-  }, [total, items, clearCart]);
+  }, [total, discountTotal, discountedSubtotal, tax, items, clearCart, addSale, selectedPayment]);
 
   const handleShareTicket = useCallback(async () => {
+    if (!lastSale) return;
     setIsGeneratingPDF(true);
+    const saleSub = Math.round(lastSale.total / 1.16);
     const ticketData: TicketData = {
-      folio: lastFolio,
+      folio: lastSale.folio,
       date: new Date(),
-      items: lastSaleItems,
-      subtotal: Math.round(lastSaleTotal / 1.16),
-      tax: lastSaleTotal - Math.round(lastSaleTotal / 1.16),
-      total: lastSaleTotal,
+      items: lastSale.items,
+      subtotal: saleSub,
+      discount: lastSale.discount,
+      tax: lastSale.total - saleSub,
+      total: lastSale.total,
       paymentMethod: PAYMENT_METHODS.find((m) => m.id === selectedPayment)?.label ?? "Efectivo",
     };
     await printAndShareTicket(ticketData);
     setIsGeneratingPDF(false);
-  }, [lastFolio, lastSaleItems, lastSaleTotal, selectedPayment]);
+  }, [lastSale, selectedPayment]);
+
+  const handleApplyDiscount = useCallback(() => {
+    const val = parseFloat(discountInput);
+    if (isNaN(val) || val <= 0) {
+      Alert.alert("Valor inválido", "Ingresa un valor mayor a 0.");
+      return;
+    }
+    if (discountType === "percent" && val > 100) {
+      Alert.alert("Valor inválido", "El porcentaje no puede ser mayor a 100.");
+      return;
+    }
+    setGlobalDiscount({
+      type: discountType,
+      value: discountType === "percent" ? val : Math.round(val * 100), // convert pesos to centavos
+      code: promoCode.trim() || undefined,
+    });
+    setShowDiscountModal(false);
+    setDiscountInput("");
+    if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  }, [discountInput, discountType, promoCode, setGlobalDiscount]);
+
+  const handleRemoveDiscount = useCallback(() => {
+    setGlobalDiscount(null);
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, [setGlobalDiscount]);
 
   const handleRequestInvoice = useCallback(() => {
     setShowCheckout(false);
@@ -222,16 +270,21 @@ export default function CartScreen() {
     []
   );
 
-  if (saleCompleted) {
+  if (saleCompleted && lastSale) {
     return (
       <ScreenContainer>
         <View style={styles.successContainer}>
           <Text style={styles.successEmoji}>✅</Text>
           <Text style={[styles.successTitle, { color: colors.success }]}>¡Venta completada!</Text>
-          <Text style={[styles.successFolio, { color: colors.muted }]}>Folio: {lastFolio}</Text>
+          <Text style={[styles.successFolio, { color: colors.muted }]}>Folio: {lastSale.folio}</Text>
           <Text style={[styles.successAmount, { color: colors.foreground }]}>
-            {formatPrice(lastSaleTotal)}
+            {formatPrice(lastSale.total)}
           </Text>
+          {lastSale.discount > 0 && (
+            <Text style={[styles.successDiscount, { color: colors.success }]}>
+              Descuento aplicado: -{formatPrice(lastSale.discount)}
+            </Text>
+          )}
           <Text style={[styles.successMethod, { color: colors.muted }]}>
             Pago con {PAYMENT_METHODS.find((m) => m.id === selectedPayment)?.label}
           </Text>
@@ -341,6 +394,30 @@ export default function CartScreen() {
               <Text style={[styles.summaryLabel, { color: colors.muted }]}>Subtotal</Text>
               <Text style={[styles.summaryValue, { color: colors.foreground }]}>{formatPrice(subtotal)}</Text>
             </View>
+
+            {/* Discount row */}
+            {discountTotal > 0 ? (
+              <View style={styles.summaryRow}>
+                <View style={styles.discountLabelRow}>
+                  <Text style={[styles.summaryLabel, { color: colors.success }]}>
+                    {discount?.code ? `🏷️ ${discount.code}` : "🏷️ Descuento"}
+                    {discount?.type === "percent" ? ` (${discount.value}%)` : ""}
+                  </Text>
+                  <TouchableOpacity onPress={handleRemoveDiscount} style={styles.removeDiscountBtn}>
+                    <Text style={[styles.removeDiscountText, { color: colors.error }]}>✕</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={[styles.summaryValue, { color: colors.success }]}>-{formatPrice(discountTotal)}</Text>
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={[styles.addDiscountBtn, { borderColor: colors.success }]}
+                onPress={() => setShowDiscountModal(true)}
+              >
+                <Text style={[styles.addDiscountText, { color: colors.success }]}>🏷️ Agregar descuento</Text>
+              </TouchableOpacity>
+            )}
+
             <View style={styles.summaryRow}>
               <Text style={[styles.summaryLabel, { color: colors.muted }]}>IVA (16%)</Text>
               <Text style={[styles.summaryValue, { color: colors.foreground }]}>{formatPrice(tax)}</Text>
@@ -360,6 +437,85 @@ export default function CartScreen() {
         </>
       )}
 
+      {/* Discount Modal */}
+      <Modal visible={showDiscountModal} transparent animationType="slide" onRequestClose={() => setShowDiscountModal(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Agregar descuento</Text>
+
+            {/* Discount type selector */}
+            <View style={styles.discountTypeRow}>
+              <TouchableOpacity
+                style={[styles.discountTypeBtn, discountType === "percent" && { backgroundColor: colors.success }]}
+                onPress={() => setDiscountType("percent")}
+              >
+                <Text style={[styles.discountTypeBtnText, { color: discountType === "percent" ? "#FFF" : colors.foreground }]}>% Porcentaje</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.discountTypeBtn, discountType === "amount" && { backgroundColor: colors.success }]}
+                onPress={() => setDiscountType("amount")}
+              >
+                <Text style={[styles.discountTypeBtnText, { color: discountType === "amount" ? "#FFF" : colors.foreground }]}>$ Monto fijo</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Value input */}
+            <View style={[styles.discountInputRow, { borderColor: colors.border, backgroundColor: colors.background }]}>
+              <Text style={[styles.discountInputPrefix, { color: colors.muted }]}>
+                {discountType === "percent" ? "%" : "$"}
+              </Text>
+              <TextInput
+                style={[styles.discountInput, { color: colors.foreground }]}
+                value={discountInput}
+                onChangeText={setDiscountInput}
+                keyboardType="decimal-pad"
+                placeholder={discountType === "percent" ? "Ej: 10" : "Ej: 50.00"}
+                placeholderTextColor={colors.muted}
+                returnKeyType="done"
+                autoFocus
+              />
+            </View>
+
+            {/* Promo code (optional) */}
+            <TextInput
+              style={[styles.promoCodeInput, { color: colors.foreground, borderColor: colors.border, backgroundColor: colors.background }]}
+              value={promoCode}
+              onChangeText={setPromoCode}
+              placeholder="Código de promoción (opcional)"
+              placeholderTextColor={colors.muted}
+              autoCapitalize="characters"
+              returnKeyType="done"
+            />
+
+            {/* Preview */}
+            {discountInput.length > 0 && !isNaN(parseFloat(discountInput)) && (
+              <View style={[styles.discountPreview, { backgroundColor: colors.success + "18" }]}>
+                <Text style={[styles.discountPreviewText, { color: colors.success }]}>
+                  Descuento: -{discountType === "percent"
+                    ? formatPrice(Math.round(subtotal * (parseFloat(discountInput) / 100)))
+                    : formatPrice(Math.round(parseFloat(discountInput) * 100))}
+                </Text>
+              </View>
+            )}
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalConfirmBtn, { backgroundColor: colors.success }]}
+                onPress={handleApplyDiscount}
+              >
+                <Text style={styles.modalConfirmText}>✓ Aplicar descuento</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalCancelBtn, { borderColor: colors.border }]}
+                onPress={() => { setShowDiscountModal(false); setDiscountInput(""); }}
+              >
+                <Text style={[styles.modalCancelText, { color: colors.muted }]}>Cancelar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* Checkout Modal */}
       <Modal visible={showCheckout} transparent animationType="slide">
         <View style={styles.modalOverlay}>
@@ -369,6 +525,11 @@ export default function CartScreen() {
             <View style={[styles.modalAmountBox, { backgroundColor: colors.background }]}>
               <Text style={[styles.modalAmountLabel, { color: colors.muted }]}>Total a cobrar</Text>
               <Text style={[styles.modalAmount, { color: colors.primary }]}>{formatPrice(total)}</Text>
+              {discountTotal > 0 && (
+                <Text style={[styles.modalItemCount, { color: colors.success }]}>
+                  Descuento: -{formatPrice(discountTotal)}
+                </Text>
+              )}
               <Text style={[styles.modalItemCount, { color: colors.muted }]}>
                 {itemCount} producto{itemCount !== 1 ? "s" : ""}
               </Text>
@@ -794,5 +955,86 @@ const styles = StyleSheet.create({
   successBtnOutlineText: {
     fontSize: 15,
     fontWeight: "700",
+  },
+  successDiscount: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  // Discount UI
+  addDiscountBtn: {
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: "center",
+  },
+  addDiscountText: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  discountLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flex: 1,
+  },
+  removeDiscountBtn: {
+    paddingHorizontal: 4,
+  },
+  removeDiscountText: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  discountTypeRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  discountTypeBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+    backgroundColor: "rgba(0,0,0,0.05)",
+  },
+  discountTypeBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  discountInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    gap: 8,
+  },
+  discountInputPrefix: {
+    fontSize: 20,
+    fontWeight: "800",
+    width: 20,
+    textAlign: "center",
+  },
+  discountInput: {
+    flex: 1,
+    fontSize: 28,
+    fontWeight: "800",
+    paddingVertical: 10,
+  },
+  promoCodeInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 14,
+  },
+  discountPreview: {
+    borderRadius: 10,
+    padding: 12,
+    alignItems: "center",
+  },
+  discountPreviewText: {
+    fontSize: 16,
+    fontWeight: "800",
   },
 });

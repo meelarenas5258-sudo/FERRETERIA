@@ -6,12 +6,15 @@ import { formatPrice } from "./data";
 
 export interface TicketData {
   folio: string;
-  date: Date;
+  date: Date | string;
   items: CartItem[];
   subtotal: number;
+  discount?: number;
   tax: number;
   total: number;
   paymentMethod: string;
+  cashReceived?: number;
+  change?: number;
   businessName?: string;
   businessRFC?: string;
   businessAddress?: string;
@@ -47,16 +50,16 @@ function getCategoryEmoji(category: string): string {
 export function generateTicketHTML(data: TicketData): string {
   const {
     folio,
-    date,
     items,
     subtotal,
     tax,
     total,
     paymentMethod,
-    businessName = "Ferretería POS",
+    businessName = "Ferreteriía POS",
     businessRFC = "XAXX010101000",
     businessAddress = "México",
   } = data;
+  const date: Date = typeof data.date === "string" ? new Date(data.date) : data.date;
 
   const itemsHTML = items
     .map(
@@ -368,9 +371,16 @@ export function generateFolio(): string {
   return `${year}${month}${day}-${seq}`;
 }
 
+/** Alias for use in history screen */
+export async function generateTicketPDF(data: TicketData): Promise<void> {
+  return printAndShareTicket(data);
+}
+
 export async function printAndShareTicket(data: TicketData): Promise<void> {
   try {
-    const html = generateTicketHTML(data);
+    // Normalize date to Date object
+  const normalizedData = { ...data, date: typeof data.date === "string" ? new Date(data.date) : data.date };
+  const html = generateTicketHTML(normalizedData as TicketData & { date: Date });
 
     if (Platform.OS === "web") {
       // On web: open print dialog
