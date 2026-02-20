@@ -22,6 +22,7 @@ import { formatPrice, findProductByBarcode } from "@/lib/data";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import { printAndShareTicket, generateFolio, type TicketData } from "@/lib/ticket";
 import { useSalesHistory } from "@/contexts/SalesHistoryContext";
+import { useInvenSyncContext } from "@/contexts/InvenSyncContext";
 
 const PAYMENT_METHODS = [
   { id: "cash", label: "Efectivo", icon: "💵" },
@@ -121,6 +122,7 @@ export default function CartScreen() {
     discount, setGlobalDiscount, setItemDiscount, clearCart, addToCart
   } = useCart();
   const { addSale } = useSalesHistory();
+  const { onSaleCompleted, status: syncStatus, isOnline } = useInvenSyncContext();
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethod>("cash");
   const [showCheckout, setShowCheckout] = useState(false);
   const [saleCompleted, setSaleCompleted] = useState(false);
@@ -215,7 +217,9 @@ export default function CartScreen() {
     });
     setLastSale({ total: saleTotal, items: saleItems, folio: saved.folio, discount: saleDiscount });
     setSaleCompleted(true);
-  }, [total, discountTotal, discountedSubtotal, tax, items, clearCart, addSale, selectedPayment]);
+    // Auto-sync to InvenSync web dashboard
+    onSaleCompleted(saved);
+  }, [total, discountTotal, discountedSubtotal, tax, items, clearCart, addSale, selectedPayment, onSaleCompleted]);
 
   const handleShareTicket = useCallback(async () => {
     if (!lastSale) return;

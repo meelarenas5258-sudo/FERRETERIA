@@ -19,6 +19,7 @@ import { useColors } from "@/hooks/use-colors";
 import { useCart } from "@/contexts/CartContext";
 import { CATEGORIES, SAMPLE_PRODUCTS, formatPrice, searchProducts, findProductByBarcode, type Category } from "@/lib/data";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
+import { InvenSyncBadge } from "@/components/InvenSyncBadge";
 import type { Product } from "@/contexts/CartContext";
 
 function ProductCard({ product }: { product: Product }) {
@@ -183,6 +184,8 @@ export default function CatalogScreen() {
             <Text style={styles.headerSubtitle}>Punto de Venta</Text>
           </View>
           <View style={styles.headerActions}>
+            {/* InvenSync status badge */}
+            <InvenSyncBadge showLabel />
             {/* Barcode scanner button */}
             <TouchableOpacity
               style={styles.scanBtn}

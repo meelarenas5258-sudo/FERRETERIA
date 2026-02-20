@@ -10,8 +10,10 @@ import {
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
 import { SAMPLE_PRODUCTS, formatPrice } from "@/lib/data";
-import { useCloudSync } from "@/hooks/use-cloud-sync";
 import { useSalesHistory } from "@/contexts/SalesHistoryContext";
+import { useInvenSyncContext } from "@/contexts/InvenSyncContext";
+import { InvenSyncBadge } from "@/components/InvenSyncBadge";
+import { Linking, Alert } from "react-native";
 
 // Mock sales data for demonstration
 const MOCK_HOURLY_SALES = [
@@ -67,7 +69,8 @@ export default function ReportsScreen() {
   const colors = useColors();
   const [period, setPeriod] = useState<Period>("today");
   const { sales: realSales } = useSalesHistory();
-  const { syncStatus, lastSyncTime, syncPendingSales, pendingCount } = useCloudSync();
+  const { status: syncStatus, lastSyncedAt, syncNow, isOnline, pendingCount, dashboardUrl } = useInvenSyncContext();
+  const [isSyncing, setIsSyncing] = useState(false);
 
   const periodMultiplier = period === "today" ? 1 : period === "week" ? 7 : 30;
 
@@ -81,11 +84,22 @@ export default function ReportsScreen() {
 
   const maxHourlySales = Math.max(...MOCK_HOURLY_SALES.map((h) => h.amount));
 
-  const syncStatusLabel = syncStatus === "syncing" ? "⏳ Sincronizando..."
-    : syncStatus === "success" ? `✅ Sincronizado${lastSyncTime ? ` · ${lastSyncTime.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}` : ""}`
-    : syncStatus === "error" ? "⚠️ Error de sincronización"
+  const syncStatusLabel = syncStatus === "syncing" || isSyncing ? "⏳ Sincronizando..."
+    : syncStatus === "success" ? `✅ ${lastSyncedAt ? lastSyncedAt.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }) : "Sincronizado"}`
+    : syncStatus === "error" ? "⚠️ Error"
+    : !isOnline ? "⚫ Sin conexión"
     : pendingCount > 0 ? `☁️ ${pendingCount} pendiente${pendingCount !== 1 ? "s" : ""}`
-    : "☁️ En la nube";
+    : "🌐 InvenSync";
+
+  const handleSyncNow = async () => {
+    setIsSyncing(true);
+    const result = await syncNow();
+    setIsSyncing(false);
+    Alert.alert(result.ok ? "Sincronización" : "Error", result.message, [
+      { text: "Ver dashboard", onPress: () => Linking.openURL(dashboardUrl) },
+      { text: "OK" },
+    ]);
+  };
 
   return (
     <ScreenContainer containerClassName="bg-background">
@@ -97,9 +111,10 @@ export default function ReportsScreen() {
         </View>
         <TouchableOpacity
           style={[styles.syncBtn, { backgroundColor: "rgba(255,255,255,0.2)" }]}
-          onPress={syncPendingSales}
-          disabled={syncStatus === "syncing"}
+          onPress={handleSyncNow}
+          disabled={syncStatus === "syncing" || isSyncing}
         >
+          <InvenSyncBadge />
           <Text style={styles.syncBtnText}>{syncStatusLabel}</Text>
         </TouchableOpacity>
       </View>

@@ -123,3 +123,17 @@
 - [x] Hook useCloudSync para sincronizar ventas locales al servidor
 - [x] Indicador de estado de sincronización en pantalla de reportes
 - [x] Marcar ventas como sincronizadas tras éxito en la nube
+
+## Sincronización con InvenSync Web (v1.4)
+
+- [x] Crear lib/invensync.ts con cliente tRPC apuntando a https://inv-sync-y67uteyo.manus.space
+- [x] Crear hook useInvenSync con push de productos y ventas
+- [x] Crear InvenSyncContext global con auto-sync al completar venta
+- [x] Sincronizar catálogo de productos (push) al presionar "Sincronizar ahora"
+- [x] Sincronizar ventas completadas al servidor InvenSync (push automático)
+- [x] Cola de reintentos offline con AsyncStorage (enqueueSync/flushSyncQueue)
+- [x] Mostrar InvenSyncBadge (punto animado) en header del catálogo
+- [x] Mostrar indicador de sincronización en pantalla de reportes
+- [x] Manejar errores de red con cola de reintentos
+- [x] Botón manual "Sincronizar ahora" en pantalla de reportes con alert de resultado
+- [x] Botón "Ver dashboard" abre InvenSync en el navegador
