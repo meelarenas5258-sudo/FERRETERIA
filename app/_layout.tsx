@@ -22,6 +22,8 @@ import { CartProvider } from "@/contexts/CartContext";
 import { SalesHistoryProvider } from "@/contexts/SalesHistoryContext";
 import { InvenSyncProvider } from "@/contexts/InvenSyncContext";
 import { ProductsProvider } from "@/contexts/ProductsContext";
+import { CustomersProvider } from "@/contexts/CustomersContext";
+import { CashRegisterProvider } from "@/contexts/CashRegisterContext";
 
 const DEFAULT_WEB_INSETS: EdgeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 const DEFAULT_WEB_FRAME: Rect = { x: 0, y: 0, width: 0, height: 0 };
@@ -90,6 +92,8 @@ export default function RootLayout() {
           {/* If a screen needs the native header, explicitly enable it and set a human title via Stack.Screen options. */}
           {/* in order for ios apps tab switching to work properly, use presentation: "fullScreenModal" for login page, whenever you decide to use presentation: "modal*/}
           <ProductsProvider>
+          <CustomersProvider>
+          <CashRegisterProvider>
           <CartProvider>
             <SalesHistoryProvider>
               <InvenSyncProvider>
@@ -100,6 +104,8 @@ export default function RootLayout() {
               </InvenSyncProvider>
             </SalesHistoryProvider>
           </CartProvider>
+          </CashRegisterProvider>
+          </CustomersProvider>
           </ProductsProvider>
           <StatusBar style="auto" />
         </QueryClientProvider>

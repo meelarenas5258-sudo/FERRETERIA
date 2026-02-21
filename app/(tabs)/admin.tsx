@@ -19,6 +19,7 @@ import { useColors } from "@/hooks/use-colors";
 import { SAMPLE_PRODUCTS, CATEGORIES, formatPrice, findProductByBarcode } from "@/lib/data";
 import type { Product } from "@/contexts/CartContext";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
+import { useStockAlerts } from "@/hooks/use-stock-alerts";
 
 const PRODUCTS_STORAGE_KEY = "@ferreteria_pos_products";
 
@@ -74,6 +75,7 @@ const EMPTY_FORM: ProductFormData = {
 export default function AdminScreen() {
   const colors = useColors();
   const { products, saveProducts } = useProducts();
+  const { getLowStockProducts, setThreshold, getThreshold, requestPermission } = useStockAlerts();
   const [searchQuery, setSearchQuery] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -306,6 +308,25 @@ export default function AdminScreen() {
           <Text style={styles.addBtnText}>+ Producto</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Low stock alert banner */}
+      {getLowStockProducts().length > 0 && (
+        <TouchableOpacity
+          style={[styles.alertBanner, { backgroundColor: colors.warning + "20", borderColor: colors.warning }]}
+          onPress={() => {
+            requestPermission();
+            Alert.alert(
+              `⚠️ ${getLowStockProducts().length} productos con stock bajo`,
+              getLowStockProducts().map((p) => `• ${p.name}: ${p.stock ?? 0} uds`).join("\n"),
+              [{ text: "OK" }]
+            );
+          }}
+        >
+          <Text style={[styles.alertBannerText, { color: colors.warning }]}>
+            ⚠️ {getLowStockProducts().length} productos con stock bajo — Toca para ver
+          </Text>
+        </TouchableOpacity>
+      )}
 
       {/* Stats */}
       <View style={[styles.statsRow, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
@@ -810,5 +831,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "600",
     fontFamily: "monospace",
+  },
+  alertBanner: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  alertBannerText: {
+    fontSize: 13,
+    fontWeight: "700",
   },
 });

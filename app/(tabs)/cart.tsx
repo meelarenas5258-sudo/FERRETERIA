@@ -23,6 +23,8 @@ import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import { printAndShareTicket, generateFolio, type TicketData } from "@/lib/ticket";
 import { useSalesHistory } from "@/contexts/SalesHistoryContext";
 import { useInvenSyncContext } from "@/contexts/InvenSyncContext";
+import { useStockAlerts } from "@/hooks/use-stock-alerts";
+import { useCashRegister } from "@/contexts/CashRegisterContext";
 
 const PAYMENT_METHODS = [
   { id: "cash", label: "Efectivo", icon: "💵" },
@@ -123,6 +125,8 @@ export default function CartScreen() {
   } = useCart();
   const { addSale } = useSalesHistory();
   const { onSaleCompleted, status: syncStatus, isOnline } = useInvenSyncContext();
+  const { checkStockLevels } = useStockAlerts();
+  const { isOpen: shiftOpen, recordSale: recordCashSale } = useCashRegister();
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethod>("cash");
   const [showCheckout, setShowCheckout] = useState(false);
   const [saleCompleted, setSaleCompleted] = useState(false);
@@ -219,7 +223,19 @@ export default function CartScreen() {
     setSaleCompleted(true);
     // Auto-sync to InvenSync web dashboard
     onSaleCompleted(saved);
-  }, [total, discountTotal, discountedSubtotal, tax, items, clearCart, addSale, selectedPayment, onSaleCompleted]);
+    // Record sale in cash register if shift is open
+    if (shiftOpen) {
+      await recordCashSale({
+        id: saved.id,
+        folio: saved.folio,
+        amount: saleTotal,
+        paymentMethod: selectedPayment === "cash" ? "efectivo" : selectedPayment === "card" ? "tarjeta" : "transferencia",
+        timestamp: new Date().toISOString(),
+      });
+    }
+    // Check stock levels and fire notifications if needed
+    await checkStockLevels();
+  }, [total, discountTotal, discountedSubtotal, tax, items, clearCart, addSale, selectedPayment, onSaleCompleted, shiftOpen, recordCashSale, checkStockLevels]);
 
   const handleShareTicket = useCallback(async () => {
     if (!lastSale) return;

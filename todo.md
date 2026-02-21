@@ -149,3 +149,31 @@
 - [x] Merge inteligente: conserva productos locales si InvenSync vacío
 - [x] Timestamp "Última sync: HH:MM" visible en catálogo
 - [x] Alert con conteo de productos actualizados tras pull exitoso
+
+## Sugerencias v1.6
+
+### Gestión de Clientes con RFC
+- [x] Crear CustomersContext con AsyncStorage (nombre, RFC, correo, teléfono)
+- [x] Pantalla de clientes con lista, búsqueda y CRUD
+- [x] Selector de cliente en pantalla de carrito (pre-llenar datos CFDI)
+- [x] Pre-llenar formulario CFDI al seleccionar cliente frecuente
+- [x] Historial de compras por cliente en detalle de cliente
+- [x] Validación de formato RFC mexicano (12-13 caracteres)
+
+### Cierre de Caja Diario
+- [x] Crear CashRegisterContext con AsyncStorage (turnos, apertura, cierre)
+- [x] Pantalla de apertura de turno con fondo inicial
+- [x] Pantalla de cierre de caja: efectivo esperado vs. real
+- [x] Cálculo automático: ventas en efectivo + fondo - retiros
+- [x] Reporte de corte en PDF (ventas por método de pago, diferencia)
+- [x] Registro automático de ventas en turno activo al completar cobro
+- [x] Integración con CashRegisterContext en cart.tsx
+
+### Notificaciones de Stock Bajo
+- [x] Leer documentación expo-notifications
+- [x] Configurar permisos de notificaciones push (requestPermission)
+- [x] Hook useStockAlerts con umbral configurable por producto (default: 5)
+- [x] Verificar stock al completar cada venta (checkStockLevels en cart.tsx)
+- [x] Notificación push local cuando stock <= umbral
+- [x] Notificación agrupada cuando múltiples productos tienen stock bajo
+- [x] Banner de alerta en panel de Administración con lista de productos afectados

@@ -45,6 +45,10 @@ const MAPPING = {
   "bell.fill": "notifications",
   // Misc
   "person.fill": "person",
+  "person.2.fill": "group",
+  "clock.fill": "schedule",
+  "lock.fill": "lock",
+  "lock.open.fill": "lock-open",
   "chevron.right": "chevron-right",
   "chevron.left.forwardslash.chevron.right": "code",
   "ellipsis": "more-horiz",

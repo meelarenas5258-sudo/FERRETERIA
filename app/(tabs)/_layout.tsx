@@ -91,6 +91,27 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <IconSymbol size={26} name="gearshape.fill" color={color} />,
         }}
       />
+      <Tabs.Screen
+        name="customers"
+        options={{
+          title: "Clientes",
+          tabBarIcon: ({ color }) => <IconSymbol size={26} name="person.2.fill" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="cashregister"
+        options={{
+          title: "Caja",
+          tabBarIcon: ({ color }) => <IconSymbol size={26} name="lock.fill" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="history"
+        options={{
+          title: "Historial",
+          tabBarIcon: ({ color }) => <IconSymbol size={26} name="clock.fill" color={color} />,
+        }}
+      />
     </Tabs>
   );
 }
