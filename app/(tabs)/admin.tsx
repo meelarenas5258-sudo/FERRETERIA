@@ -20,6 +20,9 @@ import { SAMPLE_PRODUCTS, CATEGORIES, formatPrice, findProductByBarcode } from "
 import type { Product } from "@/contexts/CartContext";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import { useStockAlerts } from "@/hooks/use-stock-alerts";
+import { exportInventoryCSV, parseInventoryCSV } from "@/lib/csv";
+import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system/legacy";
 
 const PRODUCTS_STORAGE_KEY = "@ferreteria_pos_products";
 
@@ -82,6 +85,96 @@ export default function AdminScreen() {
   const [form, setForm] = useState<ProductFormData>(EMPTY_FORM);
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+
+  const handleExportCSV = useCallback(async () => {
+    setIsExporting(true);
+    try {
+      const result = await exportInventoryCSV(products);
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      Alert.alert(
+        "✅ Exportación exitosa",
+        `Se exportaron ${result.count} productos.\nArchivo: ${result.filename}`,
+        [{ text: "OK" }]
+      );
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Error desconocido";
+      Alert.alert("Error al exportar", message);
+    } finally {
+      setIsExporting(false);
+    }
+  }, [products]);
+
+  const handleImportCSV = useCallback(async () => {
+    setIsImporting(true);
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ["text/csv", "text/comma-separated-values", "application/csv", "*/*"],
+        copyToCacheDirectory: true,
+      });
+
+      if (result.canceled || !result.assets?.[0]) {
+        setIsImporting(false);
+        return;
+      }
+
+      const file = result.assets[0];
+      const content = await FileSystem.readAsStringAsync(file.uri, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+
+      // Remove BOM if present
+      const cleanContent = content.replace(/^\uFEFF/, "");
+      const imported = parseInventoryCSV(cleanContent);
+
+      if (imported.length === 0) {
+        Alert.alert("Sin datos", "No se encontraron productos válidos en el archivo CSV.");
+        setIsImporting(false);
+        return;
+      }
+
+      Alert.alert(
+        `📥 Importar ${imported.length} productos`,
+        "¿Deseas agregar estos productos al catálogo? Los productos existentes no serán modificados.",
+        [
+          { text: "Cancelar", style: "cancel" },
+          {
+            text: "Importar",
+            onPress: async () => {
+              const maxId = products.reduce((max, p) => Math.max(max, p.id), 0);
+              const newProducts = imported
+                .filter((imp) => imp.name)
+                .map((imp, idx) => ({
+                  id: maxId + idx + 1,
+                  name: imp.name ?? "",
+                  category: imp.category ?? "General",
+                  type: imp.type,
+                  size: imp.size,
+                  price: imp.price ?? 0,
+                  stock: imp.stock ?? 0,
+                  description: imp.description,
+                  barcode: imp.barcode,
+                } as Product));
+
+              await saveProducts([...products, ...newProducts]);
+              if (Platform.OS !== "web") {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              }
+              Alert.alert("✅ Importación exitosa", `Se agregaron ${newProducts.length} productos al catálogo.`);
+            },
+          },
+        ]
+      );
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Error desconocido";
+      Alert.alert("Error al importar", message);
+    } finally {
+      setIsImporting(false);
+    }
+  }, [products, saveProducts]);
 
   const handleAdminBarcodeScanned = useCallback((barcode: string) => {
     setShowBarcodeScanner(false);
@@ -301,12 +394,28 @@ export default function AdminScreen() {
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.primary }]}>
         <Text style={styles.headerTitle}>Panel de Administración</Text>
-        <TouchableOpacity
-          style={styles.addBtn}
-          onPress={openAddForm}
-        >
-          <Text style={styles.addBtnText}>+ Producto</Text>
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity
+            style={[styles.headerIconBtn, { backgroundColor: "rgba(255,255,255,0.2)" }]}
+            onPress={handleImportCSV}
+            disabled={isImporting}
+          >
+            <Text style={styles.headerIconBtnText}>{isImporting ? "⏳" : "📥"}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.headerIconBtn, { backgroundColor: "rgba(255,255,255,0.2)" }]}
+            onPress={handleExportCSV}
+            disabled={isExporting}
+          >
+            <Text style={styles.headerIconBtnText}>{isExporting ? "⏳" : "📤"}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.addBtn}
+            onPress={openAddForm}
+          >
+            <Text style={styles.addBtnText}>+ Producto</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Low stock alert banner */}
@@ -843,5 +952,20 @@ const styles = StyleSheet.create({
   alertBannerText: {
     fontSize: 13,
     fontWeight: "700",
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  headerIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerIconBtnText: {
+    fontSize: 18,
   },
 });

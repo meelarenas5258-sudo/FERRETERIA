@@ -177,3 +177,20 @@
 - [x] Notificación push local cuando stock <= umbral
 - [x] Notificación agrupada cuando múltiples productos tienen stock bajo
 - [x] Banner de alerta en panel de Administración con lista de productos afectados
+
+## Exportar Inventario a CSV ✅ (v1.7)
+
+- [x] Crear lib/csv.ts con generateInventoryCSV, exportInventoryCSV y parseInventoryCSV
+- [x] Botón 📤 "Exportar CSV" en header del panel de Administración
+- [x] Botón 📥 "Importar CSV" en header del panel de Administración
+- [x] Columnas: Código, Nombre, Categoría, Tipo, Medida, Precio, Stock, Descripción, Barcode
+- [x] BOM UTF-8 para compatibilidad con Excel y LibreOffice
+- [x] Compartir via sistema nativo (WhatsApp, correo, etc.)
+- [x] Descarga directa en web (blob + anchor)
+- [x] Importar productos desde archivo CSV externo con DocumentPicker
+- [x] Merge inteligente: agrega nuevos sin sobrescribir existentes
+- [x] Instalar expo-document-picker
+- [x] Guardar archivo CSV en sistema de archivos con expo-file-system
+- [x] Compartir CSV via expo-sharing (WhatsApp, correo, Drive, etc.)
+- [x] Feedback de éxito con nombre del archivo y cantidad de productos
+- [x] Importar CSV: leer archivo seleccionado y actualizar catálogo
