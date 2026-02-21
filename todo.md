@@ -137,3 +137,15 @@
 - [x] Manejar errores de red con cola de reintentos
 - [x] Botón manual "Sincronizar ahora" en pantalla de reportes con alert de resultado
 - [x] Botón "Ver dashboard" abre InvenSync en el navegador
+
+## Pull de Productos desde InvenSync (v1.5)
+
+- [x] Explorar endpoint sync.pull y products.list de InvenSync
+- [x] Crear ProductsContext con catálogo dinámico y AsyncStorage
+- [x] Función pullProducts en lib/invensync.ts (con timestamp de última sync)
+- [x] Auto-pull al abrir la app (InvenSyncContext onMount + ProductsProvider)
+- [x] Pull manual con pull-to-refresh (RefreshControl) en pantalla de catálogo
+- [x] Banner "Actualizando catálogo..." durante el pull
+- [x] Merge inteligente: conserva productos locales si InvenSync vacío
+- [x] Timestamp "Última sync: HH:MM" visible en catálogo
+- [x] Alert con conteo de productos actualizados tras pull exitoso

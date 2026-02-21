@@ -10,6 +10,7 @@ import {
   Pressable,
   Platform,
   Alert,
+  RefreshControl,
 } from "react-native";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -17,7 +18,8 @@ import { router } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
 import { useCart } from "@/contexts/CartContext";
-import { CATEGORIES, SAMPLE_PRODUCTS, formatPrice, searchProducts, findProductByBarcode, type Category } from "@/lib/data";
+import { CATEGORIES, formatPrice, type Category } from "@/lib/data";
+import { useProducts } from "@/contexts/ProductsContext";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import { InvenSyncBadge } from "@/components/InvenSyncBadge";
 import type { Product } from "@/contexts/CartContext";
@@ -105,14 +107,38 @@ function ProductCard({ product }: { product: Product }) {
 export default function CatalogScreen() {
   const colors = useColors();
   const { itemCount, total, addToCart } = useCart();
+  const {
+    products,
+    pullStatus,
+    lastPulledAt,
+    lastPullCount,
+    pullFromInvenSync,
+    searchProducts,
+    findByBarcode,
+  } = useProducts();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<Category>("Todos");
   const [scannerVisible, setScannerVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const filteredProducts = useMemo(
     () => searchProducts(searchQuery, selectedCategory),
-    [searchQuery, selectedCategory]
+    [searchProducts, searchQuery, selectedCategory]
   );
+
+  // Pull-to-refresh handler
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    const result = await pullFromInvenSync();
+    setRefreshing(false);
+    if (result.count > 0) {
+      Alert.alert(
+        "✅ Catálogo actualizado",
+        `${result.count} productos actualizados desde InvenSync`,
+        [{ text: "OK" }]
+      );
+    }
+  }, [pullFromInvenSync]);
 
   const handleCategorySelect = useCallback((cat: Category) => {
     setSelectedCategory(cat);
@@ -125,7 +151,7 @@ export default function CatalogScreen() {
     setScannerVisible(false);
 
     // Search product by exact barcode
-    const found = findProductByBarcode(barcode);
+    const found = findByBarcode(barcode);
 
     if (found) {
       if (found.stock === 0) {
@@ -278,6 +304,25 @@ export default function CatalogScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Pull status banner */}
+      {pullStatus === "pulling" && (
+        <View style={[styles.pullBanner, { backgroundColor: colors.primary }]}>
+          <Text style={styles.pullBannerText}>⟳ Actualizando catálogo desde InvenSync...</Text>
+        </View>
+      )}
+      {pullStatus === "success" && lastPullCount > 0 && (
+        <View style={[styles.pullBanner, { backgroundColor: colors.success }]}>
+          <Text style={styles.pullBannerText}>✅ {lastPullCount} producto{lastPullCount !== 1 ? "s" : ""} actualizados</Text>
+        </View>
+      )}
+      {lastPulledAt && pullStatus === "idle" && (
+        <View style={[styles.syncTimestamp, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+          <Text style={[styles.syncTimestampText, { color: colors.muted }]}>
+            🔄 Última sync: {new Date(lastPulledAt).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}
+          </Text>
+        </View>
+      )}
+
       {/* Product grid */}
       <FlatList
         data={filteredProducts}
@@ -287,6 +332,15 @@ export default function CatalogScreen() {
         contentContainerStyle={styles.productGrid}
         columnWrapperStyle={styles.columnWrapper}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.primary}
+            title="Actualizar desde InvenSync"
+            titleColor={colors.muted}
+          />
+        }
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyEmoji}>🔍</Text>
@@ -567,5 +621,26 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "700",
+  },
+  pullBanner: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    alignItems: "center",
+  },
+  pullBannerText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  syncTimestamp: {
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  syncTimestampText: {
+    fontSize: 11,
+    fontWeight: "500",
   },
 });

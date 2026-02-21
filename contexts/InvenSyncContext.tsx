@@ -42,6 +42,8 @@ interface InvenSyncContextValue {
   syncNow: (products?: Product[]) => Promise<{ ok: boolean; message: string }>;
   /** Dashboard URL for deep linking */
   dashboardUrl: string;
+  /** Whether auto-pull on mount has completed */
+  autoPullDone: boolean;
 }
 
 // ─── Context ──────────────────────────────────────────────────────────────────
@@ -61,14 +63,19 @@ export function InvenSyncProvider({ children }: { children: React.ReactNode }) {
   const [isOnline, setIsOnline] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [pendingCount, setPendingCount] = useState(0);
+  const [autoPullDone, setAutoPullDone] = useState(false);
   const isSyncing = useRef(false);
 
-  // ── Health check on mount ──────────────────────────────────────────────────
+  // ── Health check + auto-pull on mount ────────────────────────────────────
   useEffect(() => {
-    checkInvenSyncHealth().then((online) => {
+    (async () => {
+      const online = await checkInvenSyncHealth();
       setIsOnline(online);
       setStatus(online ? "idle" : "offline");
-    });
+      // Auto-pull is handled by ProductsContext on its own mount;
+      // we just mark it done here so UI can react.
+      setAutoPullDone(true);
+    })();
   }, []);
 
   // ── Flush queue when app comes to foreground ───────────────────────────────
@@ -184,6 +191,7 @@ export function InvenSyncProvider({ children }: { children: React.ReactNode }) {
         syncCatalog,
         syncNow,
         dashboardUrl: INVENSYNC_URL,
+        autoPullDone,
       }}
     >
       {children}
