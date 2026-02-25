@@ -18,6 +18,8 @@ export interface TicketData {
   businessName?: string;
   businessRFC?: string;
   businessAddress?: string;
+  customerName?: string;
+  customerRFC?: string;
 }
 
 function padStart(str: string, length: number, char = "0"): string {
@@ -58,6 +60,8 @@ export function generateTicketHTML(data: TicketData): string {
     businessName = "Ferreteriía POS",
     businessRFC = "XAXX010101000",
     businessAddress = "México",
+    customerName,
+    customerRFC,
   } = data;
   const date: Date = typeof data.date === "string" ? new Date(data.date) : data.date;
 
@@ -300,6 +304,17 @@ export function generateTicketHTML(data: TicketData): string {
       <span class="info-label">Productos</span>
       <span class="info-value">${items.reduce((s, i) => s + i.quantity, 0)} artículo${items.reduce((s, i) => s + i.quantity, 0) !== 1 ? "s" : ""}</span>
     </div>
+    ${customerName ? `
+    <div class="info-row">
+      <span class="info-label">Cliente</span>
+      <span class="info-value">${customerName}</span>
+    </div>
+    <div class="info-row">
+      <span class="info-label">RFC</span>
+      <span class="info-value" style="font-family: monospace; font-size: 11px;">${customerRFC}</span>
+    </div>
+    ` : ""}
+
 
     <!-- Items -->
     <div class="items-section">

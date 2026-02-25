@@ -34,6 +34,7 @@ export interface Discount {
 interface CartState {
   items: CartItem[];
   discount: Discount | null;
+  selectedCustomerId: string | null;
   isLoaded: boolean;
 }
 
@@ -43,8 +44,9 @@ type CartAction =
   | { type: "UPDATE_QUANTITY"; productId: number; quantity: number }
   | { type: "SET_ITEM_DISCOUNT"; productId: number; discount: number }
   | { type: "SET_GLOBAL_DISCOUNT"; discount: Discount | null }
+  | { type: "SET_CUSTOMER"; customerId: string | null }
   | { type: "CLEAR_CART" }
-  | { type: "LOAD_CART"; items: CartItem[]; discount: Discount | null };
+  | { type: "LOAD_CART"; items: CartItem[]; discount: Discount | null; selectedCustomerId?: string | null };
 
 // ─── Reducer ─────────────────────────────────────────────────────────────────
 
@@ -99,10 +101,12 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       };
     case "SET_GLOBAL_DISCOUNT":
       return { ...state, discount: action.discount };
+    case "SET_CUSTOMER":
+      return { ...state, selectedCustomerId: action.customerId };
     case "CLEAR_CART":
-      return { ...state, items: [], discount: null };
+      return { ...state, items: [], discount: null, selectedCustomerId: null };
     case "LOAD_CART":
-      return { ...state, items: action.items, discount: action.discount, isLoaded: true };
+      return { ...state, items: action.items, discount: action.discount, selectedCustomerId: action.selectedCustomerId ?? null, isLoaded: true };
     default:
       return state;
   }
@@ -121,11 +125,13 @@ interface CartContextValue {
   tax: number;            // IVA 16% on discountedSubtotal
   total: number;          // discountedSubtotal + tax
   discount: Discount | null;
+  selectedCustomerId: string | null;
   addToCart: (product: Product) => void;
   removeFromCart: (productId: number) => void;
   updateQuantity: (productId: number, quantity: number) => void;
   setItemDiscount: (productId: number, discountCents: number) => void;
   setGlobalDiscount: (discount: Discount | null) => void;
+  setSelectedCustomer: (customerId: string | null) => void;
   clearCart: () => void;
   isInCart: (productId: number) => boolean;
   getItemQuantity: (productId: number) => number;
@@ -140,6 +146,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, {
     items: [],
     discount: null,
+    selectedCustomerId: null,
     isLoaded: false,
   });
 
@@ -148,8 +155,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.getItem(CART_STORAGE_KEY).then((data) => {
       if (data) {
         try {
-          const parsed = JSON.parse(data) as { items: CartItem[]; discount: Discount | null };
-          dispatch({ type: "LOAD_CART", items: parsed.items ?? [], discount: parsed.discount ?? null });
+          const parsed = JSON.parse(data) as { items: CartItem[]; discount: Discount | null; selectedCustomerId?: string | null };
+          dispatch({ type: "LOAD_CART", items: parsed.items ?? [], discount: parsed.discount ?? null, selectedCustomerId: parsed.selectedCustomerId ?? null });
         } catch {
           dispatch({ type: "LOAD_CART", items: [], discount: null });
         }
@@ -164,10 +171,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (state.isLoaded) {
       AsyncStorage.setItem(
         CART_STORAGE_KEY,
-        JSON.stringify({ items: state.items, discount: state.discount })
+        JSON.stringify({ items: state.items, discount: state.discount, selectedCustomerId: state.selectedCustomerId })
       );
     }
-  }, [state.items, state.discount, state.isLoaded]);
+  }, [state.items, state.discount, state.selectedCustomerId, state.isLoaded]);
 
   // ─── Actions ───────────────────────────────────────────────────────────────
 
@@ -189,6 +196,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const setGlobalDiscount = useCallback((discount: Discount | null) => {
     dispatch({ type: "SET_GLOBAL_DISCOUNT", discount });
+  }, []);
+
+  const setSelectedCustomer = useCallback((customerId: string | null) => {
+    dispatch({ type: "SET_CUSTOMER", customerId });
   }, []);
 
   const clearCart = useCallback(() => {
@@ -249,11 +260,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         tax,
         total,
         discount: state.discount,
+        selectedCustomerId: state.selectedCustomerId,
         addToCart,
         removeFromCart,
         updateQuantity,
         setItemDiscount,
         setGlobalDiscount,
+        setSelectedCustomer,
         clearCart,
         isInCart,
         getItemQuantity,

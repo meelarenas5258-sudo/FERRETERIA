@@ -194,3 +194,23 @@
 - [x] Compartir CSV via expo-sharing (WhatsApp, correo, Drive, etc.)
 - [x] Feedback de éxito con nombre del archivo y cantidad de productos
 - [x] Importar CSV: leer archivo seleccionado y actualizar catálogo
+
+## v1.8 — Selector de Cliente y Panel de Navegación
+
+### Selector de Cliente en Carrito
+- [x] Botón "Asignar cliente" en pantalla de carrito
+- [x] Modal de selección con búsqueda de clientes
+- [x] Mostrar cliente asignado con nombre y RFC en el resumen del carrito
+- [x] Pre-llenar datos CFDI automáticamente al asignar cliente
+- [x] Opción de quitar cliente asignado
+- [x] Incluir nombre/RFC del cliente en el ticket PDF
+
+### Panel de Navegación (Drawer)
+- [x] Instalar @react-navigation/drawer
+- [x] Crear DrawerMenu component con los 8 módulos
+- [x] Tabs principales: Catálogo, Carrito, Facturación, Reportes (los más usados)
+- [x] Drawer lateral: Admin, Clientes, Caja, Historial (módulos secundarios)
+- [x] Botón hamburguesa (☰) en header para abrir el drawer
+- [x] Icono y descripción de cada módulo en el drawer
+- [x] Indicador de turno activo en el drawer
+- [x] Badge de stock bajo en el drawer

@@ -18,6 +18,7 @@ import { router } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
 import { useCart, type CartItem, type DiscountType } from "@/contexts/CartContext";
+import { useCustomers } from "@/contexts/CustomersContext";
 import { formatPrice, findProductByBarcode } from "@/lib/data";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import { printAndShareTicket, generateFolio, type TicketData } from "@/lib/ticket";
@@ -121,8 +122,9 @@ export default function CartScreen() {
   const colors = useColors();
   const {
     items, itemCount, subtotal, discountTotal, discountedSubtotal, tax, total,
-    discount, setGlobalDiscount, setItemDiscount, clearCart, addToCart
+    discount, setGlobalDiscount, setItemDiscount, clearCart, addToCart, selectedCustomerId, setSelectedCustomer
   } = useCart();
+  const { customers } = useCustomers();
   const { addSale } = useSalesHistory();
   const { onSaleCompleted, status: syncStatus, isOnline } = useInvenSyncContext();
   const { checkStockLevels } = useStockAlerts();
@@ -134,11 +136,12 @@ export default function CartScreen() {
   const [scannerVisible, setScannerVisible] = useState(false);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const [continuousScannerVisible, setContinuousScannerVisible] = useState(false);
-  // Discount UI state
   const [showDiscountModal, setShowDiscountModal] = useState(false);
   const [discountInput, setDiscountInput] = useState("");
   const [discountType, setDiscountType] = useState<DiscountType>("percent");
   const [promoCode, setPromoCode] = useState("");
+  const [showCustomerModal, setShowCustomerModal] = useState(false);
+  const selectedCustomer = customers.find((c) => c.id === selectedCustomerId) || null;
 
   const handleBarcodeScanned = useCallback((barcode: string) => {
     setScannerVisible(false);
@@ -250,10 +253,12 @@ export default function CartScreen() {
       tax: lastSale.total - saleSub,
       total: lastSale.total,
       paymentMethod: PAYMENT_METHODS.find((m) => m.id === selectedPayment)?.label ?? "Efectivo",
+      customerName: selectedCustomer?.name,
+      customerRFC: selectedCustomer?.rfc,
     };
     await printAndShareTicket(ticketData);
     setIsGeneratingPDF(false);
-  }, [lastSale, selectedPayment]);
+  }, [lastSale, selectedPayment, selectedCustomer]);
 
   const handleApplyDiscount = useCallback(() => {
     const val = parseFloat(discountInput);
@@ -274,6 +279,12 @@ export default function CartScreen() {
     setDiscountInput("");
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   }, [discountInput, discountType, promoCode, setGlobalDiscount]);
+
+  const handleSelectCustomer = useCallback((customerId: string | null) => {
+    setSelectedCustomer(customerId);
+    setShowCustomerModal(false);
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  }, [setSelectedCustomer]);
 
   const handleRemoveDiscount = useCallback(() => {
     setGlobalDiscount(null);
@@ -415,6 +426,16 @@ export default function CartScreen() {
               <Text style={[styles.summaryValue, { color: colors.foreground }]}>{formatPrice(subtotal)}</Text>
             </View>
 
+            {/* Customer selector */}
+            <TouchableOpacity
+              style={[styles.customerBtn, { borderColor: colors.primary, backgroundColor: selectedCustomer ? colors.primary + "12" : "transparent" }]}
+              onPress={() => setShowCustomerModal(true)}
+            >
+              <Text style={[styles.customerBtnText, { color: selectedCustomer ? colors.primary : colors.muted }]}>
+                {selectedCustomer ? `👤 ${selectedCustomer.name}` : "👤 Seleccionar cliente (opcional)"}
+              </Text>
+            </TouchableOpacity>
+
             {/* Discount row */}
             {discountTotal > 0 ? (
               <View style={styles.summaryRow}>
@@ -532,6 +553,48 @@ export default function CartScreen() {
                 <Text style={[styles.modalCancelText, { color: colors.muted }]}>Cancelar</Text>
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Customer Selector Modal */}
+      <Modal visible={showCustomerModal} transparent animationType="slide" onRequestClose={() => setShowCustomerModal(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Seleccionar cliente</Text>
+            <ScrollView showsVerticalScrollIndicator={false} style={styles.customerList}>
+              <TouchableOpacity
+                style={[styles.customerItem, { backgroundColor: !selectedCustomer ? colors.primary + "20" : "transparent" }]}
+                onPress={() => handleSelectCustomer(null)}
+              >
+                <Text style={[styles.customerItemName, { color: !selectedCustomer ? colors.primary : colors.foreground }]}>
+                  ✕ Sin cliente (público en general)
+                </Text>
+              </TouchableOpacity>
+              {customers.map((customer) => (
+                <TouchableOpacity
+                  key={customer.id}
+                  style={[styles.customerItem, { backgroundColor: selectedCustomer?.id === customer.id ? colors.primary + "20" : "transparent" }]}
+                  onPress={() => handleSelectCustomer(customer.id)}
+                >
+                  <View style={styles.customerItemContent}>
+                    <Text style={[styles.customerItemName, { color: selectedCustomer?.id === customer.id ? colors.primary : colors.foreground }]}>
+                      {customer.name}
+                    </Text>
+                    <Text style={[styles.customerItemRFC, { color: colors.muted }]}>RFC: {customer.rfc}</Text>
+                  </View>
+                  {selectedCustomer?.id === customer.id && (
+                    <Text style={[styles.customerItemCheck, { color: colors.primary }]}>✓</Text>
+                  )}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <TouchableOpacity
+              style={[styles.modalCancelBtn, { borderColor: colors.border }]}
+              onPress={() => setShowCustomerModal(false)}
+            >
+              <Text style={[styles.modalCancelText, { color: colors.muted }]}>Cerrar</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -795,6 +858,18 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "800",
   },
+  customerBtn: {
+    marginVertical: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "transparent",
+  },
+  customerBtnText: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
   emptyCart: {
     flex: 1,
     alignItems: "center",
@@ -912,6 +987,33 @@ const styles = StyleSheet.create({
   modalCancelText: {
     fontSize: 15,
     fontWeight: "600",
+  },
+  customerList: {
+    maxHeight: 400,
+  },
+  customerItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+    borderRadius: 10,
+    marginBottom: 8,
+    justifyContent: "space-between",
+  },
+  customerItemContent: {
+    flex: 1,
+  },
+  customerItemName: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  customerItemRFC: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  customerItemCheck: {
+    fontSize: 18,
+    fontWeight: "700",
   },
   // Success
   successContainer: {
