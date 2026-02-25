@@ -37,7 +37,6 @@ function HamburgerHeader() {
           <Text style={styles.hamburgerIcon}>☰</Text>
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Ferretería POS</Text>
-        <View style={{ width: 40 }} />
       </View>
       <DrawerMenu visible={drawerVisible} onClose={() => setDrawerVisible(false)} />
     </>
@@ -154,8 +153,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     elevation: 4,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
@@ -163,8 +162,8 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
   },
   hamburgerBtn: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 8,
@@ -172,13 +171,15 @@ const styles = StyleSheet.create({
   },
   hamburgerIcon: {
     color: "#FFFFFF",
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: "700",
   },
   headerTitle: {
     color: "#FFFFFF",
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "700",
+    flex: 1,
+    textAlign: "center",
   },
   iconContainer: {
     position: "relative",
