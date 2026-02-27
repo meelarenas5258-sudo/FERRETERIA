@@ -50,101 +50,103 @@ export default function TabLayout() {
   const tabBarHeight = 60 + bottomPadding;
 
   return (
-    <>
+    <View style={{ flex: 1 }}>
       <HamburgerHeader />
-      <Tabs
-        screenOptions={{
-          tabBarActiveTintColor: colors.primary,
-          tabBarInactiveTintColor: colors.muted,
-          headerShown: false,
-          tabBarButton: HapticTab,
-          tabBarStyle: {
-            paddingTop: 8,
-            paddingBottom: bottomPadding,
-            height: tabBarHeight,
-            backgroundColor: colors.surface,
-            borderTopColor: colors.border,
-            borderTopWidth: 0.5,
-            elevation: 8,
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: -2 },
-            shadowOpacity: 0.08,
-            shadowRadius: 4,
-          },
-          tabBarLabelStyle: {
-            fontSize: 11,
-            fontWeight: "600",
-            marginTop: 2,
-          },
-        }}
-      >
-        {/* Main tabs - only 4 visible */}
-        <Tabs.Screen
-          name="index"
-          options={{
-            title: "Catálogo",
-            tabBarIcon: ({ color }) => <IconSymbol size={26} name="house.fill" color={color} />,
+      <View style={{ flex: 1 }}>
+        <Tabs
+          screenOptions={{
+            tabBarActiveTintColor: colors.primary,
+            tabBarInactiveTintColor: colors.muted,
+            headerShown: false,
+            tabBarButton: HapticTab,
+            tabBarStyle: {
+              paddingTop: 8,
+              paddingBottom: bottomPadding,
+              height: tabBarHeight,
+              backgroundColor: colors.surface,
+              borderTopColor: colors.border,
+              borderTopWidth: 0.5,
+              elevation: 8,
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: -2 },
+              shadowOpacity: 0.08,
+              shadowRadius: 4,
+            },
+            tabBarLabelStyle: {
+              fontSize: 11,
+              fontWeight: "600",
+              marginTop: 2,
+            },
           }}
-        />
-        <Tabs.Screen
-          name="cart"
-          options={{
-            title: "Carrito",
-            tabBarIcon: ({ color, focused }) => (
-              <CartTabIcon color={color} focused={focused} />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="invoice"
-          options={{
-            title: "Facturas",
-            tabBarIcon: ({ color }) => <IconSymbol size={26} name="doc.text.fill" color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="reports"
-          options={{
-            title: "Reportes",
-            tabBarIcon: ({ color }) => <IconSymbol size={26} name="chart.bar.fill" color={color} />,
-          }}
-        />
+        >
+          {/* Main tabs - only 4 visible */}
+          <Tabs.Screen
+            name="index"
+            options={{
+              title: "Catálogo",
+              tabBarIcon: ({ color }) => <IconSymbol size={26} name="house.fill" color={color} />,
+            }}
+          />
+          <Tabs.Screen
+            name="cart"
+            options={{
+              title: "Carrito",
+              tabBarIcon: ({ color, focused }) => (
+                <CartTabIcon color={color} focused={focused} />
+              ),
+            }}
+          />
+          <Tabs.Screen
+            name="invoice"
+            options={{
+              title: "Facturas",
+              tabBarIcon: ({ color }) => <IconSymbol size={26} name="doc.text.fill" color={color} />,
+            }}
+          />
+          <Tabs.Screen
+            name="reports"
+            options={{
+              title: "Reportes",
+              tabBarIcon: ({ color }) => <IconSymbol size={26} name="chart.bar.fill" color={color} />,
+            }}
+          />
 
-        {/* Secondary tabs - hidden from tab bar, accessible via drawer */}
-        <Tabs.Screen
-          name="admin"
-          options={{
-            title: "Admin",
-            tabBarButton: () => null,
-            tabBarIcon: ({ color }) => <IconSymbol size={26} name="gearshape.fill" color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="customers"
-          options={{
-            title: "Clientes",
-            tabBarButton: () => null,
-            tabBarIcon: ({ color }) => <IconSymbol size={26} name="person.2.fill" color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="cashregister"
-          options={{
-            title: "Caja",
-            tabBarButton: () => null,
-            tabBarIcon: ({ color }) => <IconSymbol size={26} name="lock.fill" color={color} />,
-          }}
-        />
-        <Tabs.Screen
-          name="history"
-          options={{
-            title: "Historial",
-            tabBarButton: () => null,
-            tabBarIcon: ({ color }) => <IconSymbol size={26} name="clock.fill" color={color} />,
-          }}
-        />
-      </Tabs>
-    </>
+          {/* Secondary tabs - hidden from tab bar, accessible via drawer */}
+          <Tabs.Screen
+            name="admin"
+            options={{
+              title: "Admin",
+              tabBarButton: () => null,
+              tabBarIcon: ({ color }) => <IconSymbol size={26} name="gearshape.fill" color={color} />,
+            }}
+          />
+          <Tabs.Screen
+            name="customers"
+            options={{
+              title: "Clientes",
+              tabBarButton: () => null,
+              tabBarIcon: ({ color }) => <IconSymbol size={26} name="person.2.fill" color={color} />,
+            }}
+          />
+          <Tabs.Screen
+            name="cashregister"
+            options={{
+              title: "Caja",
+              tabBarButton: () => null,
+              tabBarIcon: ({ color }) => <IconSymbol size={26} name="lock.fill" color={color} />,
+            }}
+          />
+          <Tabs.Screen
+            name="history"
+            options={{
+              title: "Historial",
+              tabBarButton: () => null,
+              tabBarIcon: ({ color }) => <IconSymbol size={26} name="clock.fill" color={color} />,
+            }}
+          />
+        </Tabs>
+      </View>
+    </View>
   );
 }
 
