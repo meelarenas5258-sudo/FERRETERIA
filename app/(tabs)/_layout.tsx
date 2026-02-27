@@ -7,6 +7,8 @@ import { HapticTab } from "@/components/haptic-tab";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { useCart } from "@/contexts/CartContext";
+import { useStockAlerts } from "@/hooks/use-stock-alerts";
+import { useCashRegister } from "@/contexts/CashRegisterContext";
 import { DrawerMenu } from "@/components/DrawerMenu";
 
 function CartTabIcon({ color, focused }: { color: string; focused: boolean }) {
@@ -26,6 +28,11 @@ function CartTabIcon({ color, focused }: { color: string; focused: boolean }) {
 function HamburgerHeader() {
   const colors = useColors();
   const [drawerVisible, setDrawerVisible] = useState(false);
+  const { getLowStockProducts } = useStockAlerts();
+  const { activeShift } = useCashRegister();
+  
+  const lowStockCount = getLowStockProducts().length;
+  const notificationCount = lowStockCount;
 
   return (
     <>
@@ -35,6 +42,13 @@ function HamburgerHeader() {
           onPress={() => setDrawerVisible(true)}
         >
           <Text style={styles.hamburgerIcon}>☰</Text>
+          {notificationCount > 0 && (
+            <View style={styles.notificationBadge}>
+              <Text style={styles.notificationBadgeText}>
+                {notificationCount > 9 ? "9+" : notificationCount}
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Ferretería POS</Text>
       </View>
@@ -176,6 +190,24 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
   },
+  notificationBadge: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    backgroundColor: "#DC2626",
+    borderRadius: 10,
+    minWidth: 16,
+    height: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
+  },
+  notificationBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 8,
+    fontWeight: "700",
+  },
   headerTitle: {
     color: "#FFFFFF",
     fontSize: 16,
@@ -200,7 +232,6 @@ const styles = StyleSheet.create({
     height: 18,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 3,
   },
   badgeText: {
     color: "#FFFFFF",
