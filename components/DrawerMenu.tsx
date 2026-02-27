@@ -1,4 +1,4 @@
-import React, { useRef, useCallback } from "react";
+import React, { useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -48,14 +48,15 @@ export function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
 
   const handleOpen = useCallback(() => {
     Animated.parallel([
-      Animated.timing(slideAnim, {
+      Animated.spring(slideAnim, {
         toValue: 0,
-        duration: 280,
+        tension: 40,
+        friction: 8,
         useNativeDriver: true,
       }),
       Animated.timing(overlayAnim, {
         toValue: 1,
-        duration: 280,
+        duration: 200,
         useNativeDriver: true,
       }),
     ]).start();
@@ -63,14 +64,15 @@ export function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
 
   const handleClose = useCallback(() => {
     Animated.parallel([
-      Animated.timing(slideAnim, {
+      Animated.spring(slideAnim, {
         toValue: -DRAWER_WIDTH,
-        duration: 240,
+        tension: 50,
+        friction: 10,
         useNativeDriver: true,
       }),
       Animated.timing(overlayAnim, {
         toValue: 0,
-        duration: 240,
+        duration: 180,
         useNativeDriver: true,
       }),
     ]).start(() => onClose());
@@ -99,199 +101,150 @@ export function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
       icon: "⚙️",
       description: "Gestión de productos e inventario",
       badge: lowStockProducts.length > 0 ? lowStockProducts.length : undefined,
-      badgeColor: colors.warning,
+      badgeColor: "#EF4444",
     },
     {
       route: "/(tabs)/customers",
       label: "Clientes",
       icon: "👥",
-      description: "Catálogo de clientes y RFC",
+      description: "Gestión de clientes",
     },
     {
       route: "/(tabs)/cashregister",
       label: "Caja",
       icon: "🏧",
-      description: activeShift ? "Turno activo en curso" : "Sin turno activo",
-      badge: activeShift ? "●" : undefined,
-      badgeColor: activeShift ? colors.success : undefined,
+      description: "Control de caja y turnos",
+      badge: activeShift ? "Activo" : undefined,
+      badgeColor: activeShift ? "#22C55E" : undefined,
     },
     {
       route: "/(tabs)/history",
-      label: "Historial de Ventas",
+      label: "Historial",
       icon: "📋",
-      description: "Registro de todas las ventas",
+      description: "Historial de ventas",
     },
   ];
 
-  const primaryItems: NavItem[] = [
-    {
-      route: "/(tabs)/index",
-      label: "Catálogo",
-      icon: "🏪",
-      description: "Buscar y agregar productos",
-    },
-    {
-      route: "/(tabs)/cart",
-      label: "Carrito",
-      icon: "🛒",
-      description: "Cobro y checkout",
-      badge: itemCount > 0 ? itemCount : undefined,
-      badgeColor: colors.primary,
-    },
-    {
-      route: "/(tabs)/invoice",
-      label: "Facturación CFDI",
-      icon: "🧾",
-      description: "Generar facturas electrónicas",
-    },
-    {
-      route: "/(tabs)/reports",
-      label: "Reportes",
-      icon: "📊",
-      description: "Estadísticas y ventas",
-    },
-  ];
-
-  const isActive = (route: string) => {
-    const seg = route.replace("/(tabs)/", "").replace("/index", "");
-    return pathname.includes(seg === "" ? "index" : seg);
-  };
-
-  if (!visible) return null;
+  const isActive = (route: string) => pathname === route;
 
   return (
-    <Modal transparent animationType="none" visible={visible} onRequestClose={handleClose}>
-      {/* Overlay */}
-      <Animated.View
-        style={[styles.overlay, { opacity: overlayAnim }]}
-      >
-        <TouchableOpacity style={StyleSheet.absoluteFill} onPress={handleClose} activeOpacity={1} />
-      </Animated.View>
-
-      {/* Drawer panel */}
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      statusBarTranslucent
+      onRequestClose={handleClose}
+    >
       <Animated.View
         style={[
-          styles.drawer,
+          styles.overlay,
           {
-            backgroundColor: colors.background,
-            transform: [{ translateX: slideAnim }],
-            paddingTop: insets.top + 8,
-            paddingBottom: insets.bottom + 16,
-            borderRightColor: colors.border,
+            backgroundColor: overlayAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: ["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0.4)"],
+            }),
           },
         ]}
       >
-        {/* Header */}
-        <View style={[styles.drawerHeader, { borderBottomColor: colors.border, backgroundColor: colors.primary }]}>
-          <View style={styles.drawerHeaderContent}>
-            <Text style={styles.drawerLogo}>🔧</Text>
-            <View>
-              <Text style={styles.drawerTitle}>Ferretería POS</Text>
-              <Text style={styles.drawerSubtitle}>Sistema de Punto de Venta</Text>
-            </View>
+        <TouchableOpacity
+          style={styles.overlayTouchable}
+          activeOpacity={1}
+          onPress={handleClose}
+        />
+      </Animated.View>
+
+      <Animated.View
+        style={[
+          styles.drawerContainer,
+          {
+            transform: [{ translateX: slideAnim }],
+            backgroundColor: colors.surface,
+          },
+        ]}
+      >
+        <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+          <View style={styles.headerContent}>
+            <Text style={[styles.headerTitle, { color: colors.foreground }]}>
+              Ferretería POS
+            </Text>
+            <TouchableOpacity
+              onPress={handleClose}
+              style={styles.closeBtn}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Text style={styles.closeBtnText}>✕</Text>
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity style={styles.closeBtn} onPress={handleClose}>
-            <Text style={styles.closeBtnText}>✕</Text>
-          </TouchableOpacity>
         </View>
 
-        <ScrollView style={styles.drawerContent} showsVerticalScrollIndicator={false}>
-          {/* Primary navigation */}
-          <Text style={[styles.sectionLabel, { color: colors.muted }]}>PRINCIPAL</Text>
-          {primaryItems.map((item) => (
-            <TouchableOpacity
-              key={item.route}
-              style={[
-                styles.navItem,
-                {
-                  backgroundColor: isActive(item.route)
-                    ? colors.primary + "18"
-                    : "transparent",
-                  borderLeftColor: isActive(item.route) ? colors.primary : "transparent",
-                },
-              ]}
-              onPress={() => navigate(item.route)}
-            >
-              <Text style={styles.navIcon}>{item.icon}</Text>
-              <View style={styles.navTextGroup}>
-                <Text
-                  style={[
-                    styles.navLabel,
-                    {
-                      color: isActive(item.route) ? colors.primary : colors.foreground,
-                      fontWeight: isActive(item.route) ? "700" : "600",
-                    },
-                  ]}
-                >
-                  {item.label}
-                </Text>
-                <Text style={[styles.navDesc, { color: colors.muted }]}>{item.description}</Text>
-              </View>
-              {item.badge !== undefined && (
-                <View style={[styles.navBadge, { backgroundColor: item.badgeColor ?? colors.primary }]}>
-                  <Text style={styles.navBadgeText}>{item.badge}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          ))}
-
-          {/* Divider */}
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-          {/* Secondary navigation */}
-          <Text style={[styles.sectionLabel, { color: colors.muted }]}>GESTIÓN</Text>
-          {secondaryItems.map((item) => (
-            <TouchableOpacity
-              key={item.route}
-              style={[
-                styles.navItem,
-                {
-                  backgroundColor: isActive(item.route)
-                    ? colors.primary + "18"
-                    : "transparent",
-                  borderLeftColor: isActive(item.route) ? colors.primary : "transparent",
-                },
-              ]}
-              onPress={() => navigate(item.route)}
-            >
-              <Text style={styles.navIcon}>{item.icon}</Text>
-              <View style={styles.navTextGroup}>
-                <Text
-                  style={[
-                    styles.navLabel,
-                    {
-                      color: isActive(item.route) ? colors.primary : colors.foreground,
-                      fontWeight: isActive(item.route) ? "700" : "600",
-                    },
-                  ]}
-                >
-                  {item.label}
-                </Text>
-                <Text style={[styles.navDesc, { color: colors.muted }]}>{item.description}</Text>
-              </View>
-              {item.badge !== undefined && (
-                <View style={[styles.navBadge, { backgroundColor: item.badgeColor ?? colors.primary }]}>
-                  <Text style={styles.navBadgeText}>{item.badge}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          ))}
-
-          {/* Shift status card */}
+        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
           {activeShift && (
-            <View style={[styles.shiftCard, { backgroundColor: colors.success + "18", borderColor: colors.success }]}>
-              <Text style={[styles.shiftCardTitle, { color: colors.success }]}>● Turno Activo</Text>
-              <Text style={[styles.shiftCardText, { color: colors.muted }]}>
+            <View
+              style={[
+                styles.activeShiftCard,
+                { backgroundColor: colors.primary + "15", borderColor: colors.primary },
+              ]}
+            >
+              <Text style={[styles.shiftLabel, { color: colors.primary }]}>
+                🟢 Turno Activo
+              </Text>
+              <Text style={[styles.shiftValue, { color: colors.foreground }]}>
                 Fondo: ${activeShift.openingFund.toFixed(2)}
               </Text>
             </View>
           )}
-        </ScrollView>
 
-        {/* Footer */}
-        <View style={[styles.drawerFooter, { borderTopColor: colors.border }]}>
-          <Text style={[styles.footerText, { color: colors.muted }]}>Ferretería POS v1.8</Text>
-        </View>
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.muted }]}>
+              MÓDULOS SECUNDARIOS
+            </Text>
+
+            {secondaryItems.map((item) => (
+              <TouchableOpacity
+                key={item.route}
+                style={[
+                  styles.navItem,
+                  isActive(item.route) && {
+                    backgroundColor: colors.primary + "20",
+                    borderLeftColor: colors.primary,
+                    borderLeftWidth: 4,
+                  },
+                ]}
+                onPress={() => navigate(item.route)}
+              >
+                <View style={styles.navItemContent}>
+                  <Text style={styles.navItemIcon}>{item.icon}</Text>
+                  <View style={styles.navItemText}>
+                    <Text
+                      style={[
+                        styles.navItemLabel,
+                        {
+                          color: isActive(item.route) ? colors.primary : colors.foreground,
+                          fontWeight: isActive(item.route) ? "700" : "600",
+                        },
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                    <Text style={[styles.navItemDesc, { color: colors.muted }]}>
+                      {item.description}
+                    </Text>
+                  </View>
+                </View>
+                {item.badge && (
+                  <View
+                    style={[
+                      styles.badge,
+                      { backgroundColor: item.badgeColor || colors.primary },
+                    ]}
+                  >
+                    <Text style={styles.badgeText}>{item.badge}</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
       </Animated.View>
     </Modal>
   );
@@ -300,140 +253,120 @@ export function DrawerMenu({ visible, onClose }: DrawerMenuProps) {
 const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    zIndex: 999,
   },
-  drawer: {
+  overlayTouchable: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  drawerContainer: {
     position: "absolute",
     left: 0,
     top: 0,
     bottom: 0,
     width: DRAWER_WIDTH,
-    borderRightWidth: 1,
-    elevation: 16,
+    zIndex: 1000,
     shadowColor: "#000",
-    shadowOffset: { width: 4, height: 0 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
+    shadowOffset: { width: 2, height: 0 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 12,
   },
-  drawerHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+  header: {
     paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: "transparent",
+    paddingBottom: 12,
+    borderBottomWidth: 0.5,
+    borderBottomColor: "rgba(0, 0, 0, 0.1)",
   },
-  drawerHeaderContent: {
+  headerContent: {
     flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    gap: 10,
   },
-  drawerLogo: {
-    fontSize: 28,
-  },
-  drawerTitle: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#FFFFFF",
-  },
-  drawerSubtitle: {
-    fontSize: 11,
-    color: "rgba(255,255,255,0.75)",
-    marginTop: 1,
+  headerTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    flex: 1,
   },
   closeBtn: {
     width: 32,
     height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.2)",
     alignItems: "center",
     justifyContent: "center",
+    borderRadius: 6,
+    backgroundColor: "rgba(0, 0, 0, 0.05)",
   },
   closeBtnText: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "700",
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#666",
   },
-  drawerContent: {
+  content: {
     flex: 1,
-    paddingTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 16,
   },
-  sectionLabel: {
+  activeShiftCard: {
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 20,
+  },
+  shiftLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    marginBottom: 4,
+  },
+  shiftValue: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  section: {
+    marginBottom: 20,
+  },
+  sectionTitle: {
     fontSize: 11,
     fontWeight: "700",
-    letterSpacing: 0.8,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 4,
+    marginBottom: 8,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
   },
   navItem: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
     paddingVertical: 12,
-    marginHorizontal: 8,
-    borderRadius: 10,
-    borderLeftWidth: 3,
-    marginBottom: 2,
-    gap: 12,
+    marginBottom: 6,
+    borderRadius: 8,
   },
-  navIcon: {
-    fontSize: 22,
-    width: 30,
-    textAlign: "center",
-  },
-  navTextGroup: {
+  navItemContent: {
+    flexDirection: "row",
+    alignItems: "center",
     flex: 1,
   },
-  navLabel: {
-    fontSize: 14,
-    lineHeight: 18,
+  navItemIcon: {
+    fontSize: 20,
+    marginRight: 12,
   },
-  navDesc: {
-    fontSize: 11,
-    marginTop: 1,
-    lineHeight: 14,
+  navItemText: {
+    flex: 1,
   },
-  navBadge: {
-    minWidth: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 5,
-  },
-  navBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  divider: {
-    height: 1,
-    marginHorizontal: 16,
-    marginVertical: 8,
-  },
-  shiftCard: {
-    margin: 12,
-    padding: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  shiftCardTitle: {
+  navItemLabel: {
     fontSize: 13,
-    fontWeight: "700",
+    marginBottom: 2,
   },
-  shiftCardText: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  drawerFooter: {
-    borderTopWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  footerText: {
+  navItemDesc: {
     fontSize: 11,
+  },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginLeft: 8,
+  },
+  badgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "700",
   },
 });
