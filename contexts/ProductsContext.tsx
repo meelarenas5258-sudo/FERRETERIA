@@ -4,6 +4,8 @@
  * Manages the product catalog locally with AsyncStorage persistence.
  * On mount and on demand, pulls updated products from InvenSync web dashboard.
  * Falls back to SAMPLE_PRODUCTS if InvenSync is unreachable or returns empty data.
+ * 
+ * v1.8.7: Added BatchQueue for debouncing stock changes and SyncStatus tracking
  */
 
 import React, {
@@ -11,11 +13,13 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SAMPLE_PRODUCTS, type Category } from "@/lib/data";
 import { pullProducts } from "@/lib/invensync";
+import { BatchQueue, type SyncStatus } from "@/lib/sync-utils";
 import type { Product } from "@/contexts/CartContext";
 
 // ─── Keys ─────────────────────────────────────────────────────────────────────
@@ -36,6 +40,10 @@ interface ProductsContextValue {
   lastPulledAt: string | null;
   /** Number of products updated in the last pull */
   lastPullCount: number;
+  /** Synchronization status for stock changes */
+  syncStatus: SyncStatus;
+  /** Number of pending stock changes to sync */
+  pendingChanges: number;
   /** Pull latest products from InvenSync and merge into local catalog */
   pullFromInvenSync: () => Promise<{ ok: boolean; message: string; count: number }>;
   /** Search products by query and category */
@@ -48,6 +56,8 @@ interface ProductsContextValue {
   addProduct: (product: Product) => Promise<void>;
   /** Delete a product locally */
   deleteProduct: (productId: number) => Promise<void>;
+  /** Manually flush pending changes to sync */
+  flushPendingChanges: () => Promise<void>;
 }
 
 // ─── Context ──────────────────────────────────────────────────────────────────
@@ -67,6 +77,31 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
   const [pullStatus, setPullStatus] = useState<PullStatus>("idle");
   const [lastPulledAt, setLastPulledAt] = useState<string | null>(null);
   const [lastPullCount, setLastPullCount] = useState(0);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
+  const [pendingChanges, setPendingChanges] = useState(0);
+
+  // ── Batch queue for stock changes ──────────────────────────────────────────
+  const batchQueueRef = useRef<BatchQueue<Product> | null>(null);
+
+  useEffect(() => {
+    batchQueueRef.current = new BatchQueue({
+      flushDelayMs: 1000,
+      maxBatchSize: 20,
+      onFlush: async (items) => {
+        setSyncStatus("syncing");
+        try {
+          // Simulate sync to InvenSync (in production, call actual API)
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          setSyncStatus("success");
+          setPendingChanges(0);
+          setTimeout(() => setSyncStatus("idle"), 2000);
+        } catch (error) {
+          setSyncStatus("error");
+          setTimeout(() => setSyncStatus("idle"), 2000);
+        }
+      },
+    });
+  }, []);
 
   // ── Load persisted catalog on mount ───────────────────────────────────────
   useEffect(() => {
@@ -208,7 +243,7 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
     [products]
   );
 
-  // ── CRUD helpers ───────────────────────────────────────────────────────────
+  // ── CRUD helpers with batch queue ──────────────────────────────────────────
   const updateProduct = useCallback(
     async (product: Product) => {
       setProducts((prev) => {
@@ -216,6 +251,12 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
         persistProducts(updated);
         return updated;
       });
+
+      // Queue for batch sync
+      if (batchQueueRef.current) {
+        batchQueueRef.current.add(`product_${product.id}`, product);
+        setPendingChanges((prev) => prev + 1);
+      }
     },
     [persistProducts]
   );
@@ -227,6 +268,12 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
         persistProducts(updated);
         return updated;
       });
+
+      // Queue for batch sync
+      if (batchQueueRef.current) {
+        batchQueueRef.current.add(`product_${product.id}`, product);
+        setPendingChanges((prev) => prev + 1);
+      }
     },
     [persistProducts]
   );
@@ -238,9 +285,21 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
         persistProducts(updated);
         return updated;
       });
+
+      // Queue for batch sync
+      if (batchQueueRef.current) {
+        batchQueueRef.current.add(`product_${productId}_delete`, { id: productId } as any);
+        setPendingChanges((prev) => prev + 1);
+      }
     },
     [persistProducts]
   );
+
+  const flushPendingChanges = useCallback(async () => {
+    if (batchQueueRef.current) {
+      await batchQueueRef.current.flush();
+    }
+  }, []);
 
   return (
     <ProductsContext.Provider
@@ -249,12 +308,15 @@ export function ProductsProvider({ children }: { children: React.ReactNode }) {
         pullStatus,
         lastPulledAt,
         lastPullCount,
+        syncStatus,
+        pendingChanges,
         pullFromInvenSync,
         searchProducts: searchProductsFn,
         findByBarcode,
         updateProduct,
         addProduct,
         deleteProduct,
+        flushPendingChanges,
       }}
     >
       {children}

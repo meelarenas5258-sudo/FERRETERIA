@@ -113,3 +113,55 @@ export const initialSyncState: SyncState = {
   pendingChanges: 0,
   error: null,
 };
+
+// ─── Conflict Resolution ──────────────────────────────────────────────────────
+
+export interface ConflictResolutionStrategy {
+  /** "local" = prefer local changes, "remote" = prefer remote, "merge" = merge both */
+  strategy: "local" | "remote" | "merge";
+  /** Timestamp-based resolution: prefer newer data */
+  useTimestamp?: boolean;
+  /** Custom merge function */
+  merge?: <T>(local: T, remote: T) => T;
+}
+
+export function resolveConflict<T extends { id: number; updatedAt?: number }>(
+  local: T,
+  remote: T,
+  strategy: ConflictResolutionStrategy
+): T {
+  // If using timestamp strategy, prefer newer version
+  if (strategy.useTimestamp && local.updatedAt && remote.updatedAt) {
+    return local.updatedAt > remote.updatedAt ? local : remote;
+  }
+
+  // Apply resolution strategy
+  switch (strategy.strategy) {
+    case "local":
+      return local;
+    case "remote":
+      return remote;
+    case "merge":
+      return strategy.merge ? strategy.merge(local, remote) : { ...remote, ...local };
+    default:
+      return local;
+  }
+}
+
+/** Default merge strategy for products: keep local stock, use remote price/name */
+export function mergeProducts(local: any, remote: any): any {
+  return {
+    ...remote,
+    stock: local.stock, // Keep local stock (more up-to-date)
+    updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0),
+  };
+}
+
+/** Default merge strategy for sales: combine both, keep all items */
+export function mergeSales(local: any, remote: any): any {
+  return {
+    ...remote,
+    items: [...(local.items || []), ...(remote.items || [])],
+    updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0),
+  };
+}
