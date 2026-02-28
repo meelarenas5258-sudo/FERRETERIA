@@ -250,3 +250,26 @@
 - [ ] Encolar operaciones cuando no hay conexión
 - [ ] Sincronizar automáticamente cuando vuelve la conexión
 - [ ] Mostrar badge de cambios pendientes offline
+
+
+## v1.9 — Integración de Notificaciones, Dashboard de Sync, e Indicador de Conexión
+
+### Notificaciones Push en ProductsContext
+- [ ] Integrar notificaciones en updateProduct cuando stock cae bajo umbral
+- [ ] Enviar notificación local con título, descripción y sonido
+- [ ] Permitir usuario tocar notificación para ir a Admin
+- [ ] Agrupar múltiples notificaciones en una sola alerta
+
+### Dashboard de Sincronización en Reportes
+- [ ] Crear pantalla SyncDashboard.tsx en app/(tabs)/
+- [ ] Mostrar estadísticas: total syncs, éxito, errores, conflictos
+- [ ] Gráfica de sincronizaciones por hora (últimas 24h)
+- [ ] Historial de últimas 20 sincronizaciones con detalles
+- [ ] Botón "Forzar sincronización ahora" con spinner
+- [ ] Mostrar conflictos resueltos con detalles (local vs remote)
+
+### Indicador de Conexión en Header
+- [ ] Mostrar punto verde/rojo en header indicando online/offline
+- [ ] Badge con número de operaciones pendientes offline
+- [ ] Tooltip mostrando "Conectado" o "Sin conexión - X operaciones pendientes"
+- [ ] Animación de sincronización cuando se restaura conexión
