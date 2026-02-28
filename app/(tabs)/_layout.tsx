@@ -11,7 +11,6 @@ import { useStockAlerts } from "@/hooks/use-stock-alerts";
 import { useCashRegister } from "@/contexts/CashRegisterContext";
 import { useProducts } from "@/contexts/ProductsContext";
 import { DrawerMenu } from "@/components/DrawerMenu";
-import { LiveDataIndicator } from "@/components/LiveDataIndicator";
 
 function CartTabIcon({ color, focused }: { color: string; focused: boolean }) {
   const { itemCount } = useCart();
@@ -113,10 +112,7 @@ function HamburgerHeader() {
           )}
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Ferretería POS</Text>
-        <View style={styles.headerRight}>
-          <LiveDataIndicator />
-          <SyncIndicator />
-        </View>
+        <SyncIndicator />
       </View>
       <DrawerMenu visible={drawerVisible} onClose={() => setDrawerVisible(false)} />
     </>
@@ -230,11 +226,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#fff",
     textAlign: "center",
-  },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
   },
   syncIndicator: {
     width: 32,

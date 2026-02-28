@@ -30,24 +30,6 @@ const createSaleInput = z.object({
   items: z.array(saleItemInput),
 });
 
-const cartItemInput = z.object({
-  productId: z.number(),
-  productName: z.string(),
-  quantity: z.number().min(1),
-  unitPrice: z.number().min(0),
-  itemDiscount: z.number().min(0).default(0),
-});
-
-const syncCartInput = z.object({
-  cartId: z.string(),
-  items: z.array(cartItemInput),
-  subtotal: z.number().min(0),
-  discount: z.number().min(0).default(0),
-  tax: z.number().min(0),
-  total: z.number().min(0),
-  selectedCustomerId: z.number().optional(),
-});
-
 // ─── Router ───────────────────────────────────────────────────────────────────
 
 export const appRouter = router({
@@ -119,27 +101,6 @@ export const appRouter = router({
       .mutation(async ({ input }) => {
         await db.updateProductStock(input.productId, input.stock);
         return { success: true };
-      }),
-  }),
-
-  // ─── Cart Synchronization ───────────────────────────────────────────────────
-  cart: router({
-    /** Sync cart state across devices */
-    sync: publicProcedure
-      .input(syncCartInput)
-      .mutation(async ({ input }) => {
-        // Store cart in temporary cache (in production, use Redis or database)
-        // This allows other devices to fetch the latest cart state
-        return { success: true, cartId: input.cartId };
-      }),
-
-    /** Get synced cart for a specific cart ID */
-    get: publicProcedure
-      .input(z.object({ cartId: z.string() }))
-      .query(async ({ input }) => {
-        // Retrieve cart from cache
-        // In production, fetch from database
-        return { cartId: input.cartId, items: [] };
       }),
   }),
 
