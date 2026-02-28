@@ -214,3 +214,16 @@
 - [x] Icono y descripción de cada módulo en el drawer
 - [x] Indicador de turno activo en el drawer
 - [x] Badge de stock bajo en el drawer
+
+## v1.8.6 — Mejora de Sincronización en Todas las Pantallas
+
+### Sincronización en Tiempo Real
+- [ ] Auditar implementación actual de sincronización en todos los contextos
+- [ ] Implementar actualizaciones en tiempo real para inventario y carrito
+- [ ] Agregar debouncing y batching para llamadas API
+- [ ] Implementar sincronización offline-first con resolución de conflictos
+- [ ] Agregar listeners de cambios en ProductsContext, CartContext, CustomersContext
+- [ ] Sincronizar cambios de stock cuando se modifica en Admin
+- [ ] Sincronizar cambios de cliente cuando se crea/edita en Clientes
+- [ ] Sincronizar historial de ventas en tiempo real en Reportes
+- [ ] Indicador visual de estado de sincronización en header
