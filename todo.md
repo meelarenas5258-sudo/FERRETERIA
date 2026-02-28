@@ -304,3 +304,23 @@
 - [ ] Crear venta en dispositivo 1 y verificar en dispositivo 2
 - [ ] Verificar resolución de conflictos cuando ambos cambian simultáneamente
 - [ ] Probar desconexión/reconexión con sincronización pendiente
+
+
+## v2.1 — APK Build, E2E Tests, y Optimización de Performance
+
+### APK Build
+- [ ] Configurar build.gradle para Android
+- [ ] Generar APK con Expo Build Cloud
+- [ ] Verificar APK en dispositivo físico
+
+### E2E Tests (Detox)
+- [ ] Instalar Detox y configurar
+- [ ] Test: Sincronización de carrito entre dispositivos
+- [ ] Test: Actualización de stock en tiempo real
+- [ ] Test: Resolución de conflictos offline/online
+
+### Performance Optimization
+- [ ] Integrar Flipper para profiling
+- [ ] Optimizar re-renders en ProductsContext
+- [ ] Memoizar componentes pesados
+- [ ] Reducir tamaño de bundle
