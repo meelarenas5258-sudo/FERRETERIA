@@ -227,3 +227,26 @@
 - [ ] Sincronizar cambios de cliente cuando se crea/edita en Clientes
 - [ ] Sincronizar historial de ventas en tiempo real en Reportes
 - [ ] Indicador visual de estado de sincronización en header
+
+
+## v1.8.8 — Notificaciones Push, Dashboard de Sincronización, y Modo Offline
+
+### Notificaciones Push
+- [ ] Integrar expo-notifications para alertas de stock bajo
+- [ ] Configurar permisos de notificaciones en iOS/Android
+- [ ] Enviar notificación cuando stock cae por debajo del umbral
+- [ ] Permitir usuario silenciar/personalizar alertas por categoría
+
+### Dashboard de Sincronización
+- [ ] Crear pantalla de Sincronización en Reportes
+- [ ] Mostrar historial de cambios (últimas 50)
+- [ ] Mostrar conflictos resueltos con detalles
+- [ ] Estadísticas: items sincronizados, errores, tiempo promedio
+- [ ] Opción de forzar sincronización manual
+
+### Modo Offline Mejorado
+- [ ] Integrar expo-network para detectar conexión
+- [ ] Mostrar indicador de conexión en header
+- [ ] Encolar operaciones cuando no hay conexión
+- [ ] Sincronizar automáticamente cuando vuelve la conexión
+- [ ] Mostrar badge de cambios pendientes offline
