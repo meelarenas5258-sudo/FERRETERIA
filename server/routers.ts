@@ -103,6 +103,35 @@ export const appRouter = router({
         return { success: true };
       }),
   }),
+
+  // ─── Real-time Subscriptions ───────────────────────────────────────────────
+  subscriptions: router({
+    /** Subscribe to product changes (stock updates, price changes) */
+    productUpdates: publicProcedure.subscription(async function* () {
+      // Emit initial state
+      const products = await db.getProducts();
+      yield { type: "initial", data: products };
+
+      // Simulate subscription (in production, use WebSocket/SSE)
+      // For now, emit a heartbeat every 30s
+      for (let i = 0; i < 120; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 30000));
+        yield { type: "heartbeat", timestamp: Date.now() };
+      }
+    }),
+
+    /** Subscribe to sales updates */
+    saleUpdates: publicProcedure.subscription(async function* () {
+      const recentSales = await db.getRecentSales(10);
+      yield { type: "initial", data: recentSales };
+
+      // Heartbeat
+      for (let i = 0; i < 120; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 30000));
+        yield { type: "heartbeat", timestamp: Date.now() };
+      }
+    }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

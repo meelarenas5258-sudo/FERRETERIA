@@ -273,3 +273,34 @@
 - [ ] Badge con número de operaciones pendientes offline
 - [ ] Tooltip mostrando "Conectado" o "Sin conexión - X operaciones pendientes"
 - [ ] Animación de sincronización cuando se restaura conexión
+
+
+## v2.0 — Sincronización Bidireccional en Tiempo Real con tRPC
+
+### Procedimientos tRPC para Sincronización
+- [ ] Crear router de productos con procedures: `getAll`, `update`, `subscribe`
+- [ ] Crear router de inventario con procedures: `updateStock`, `subscribeToChanges`
+- [ ] Crear router de ventas con procedures: `create`, `list`, `subscribe`
+- [ ] Implementar autenticación en procedures con session
+- [ ] Agregar validación de datos con Zod en todos los procedures
+
+### WebSocket Subscriptions para Actualizaciones en Vivo
+- [ ] Configurar WebSocket en servidor tRPC
+- [ ] Implementar `product.subscribe` para cambios de productos
+- [ ] Implementar `inventory.subscribe` para cambios de stock
+- [ ] Implementar `sales.subscribe` para nuevas ventas
+- [ ] Manejar reconexión automática en cliente
+
+### Integración en Contextos
+- [ ] Integrar tRPC sync en ProductsContext
+- [ ] Integrar tRPC sync en CartContext
+- [ ] Integrar tRPC sync en SalesContext
+- [ ] Sincronizar cambios locales con servidor automáticamente
+- [ ] Mostrar indicador de "sincronizado" vs "pendiente"
+
+### Testing Multi-Dispositivo
+- [ ] Abrir app en 2 dispositivos/navegadores
+- [ ] Cambiar stock en dispositivo 1 y verificar actualización en dispositivo 2
+- [ ] Crear venta en dispositivo 1 y verificar en dispositivo 2
+- [ ] Verificar resolución de conflictos cuando ambos cambian simultáneamente
+- [ ] Probar desconexión/reconexión con sincronización pendiente
