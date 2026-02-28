@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { createDebounce, BatchQueue, resolveConflict, mergeProducts } from "./sync-utils";
 
 describe("Synchronization Utilities", () => {
@@ -111,8 +111,8 @@ describe("Synchronization Utilities", () => {
 
       const result = resolveConflict(local, remote, {
         strategy: "merge",
-        merge: (l, r) => ({ ...r, stock: l.stock }),
-      });
+        merge: (l, r) => ({ ...r, stock: (l as any).stock }),
+      }) as any;
 
       expect(result.name).toBe("Remote");
       expect(result.stock).toBe(10);
@@ -124,11 +124,11 @@ describe("Synchronization Utilities", () => {
       const local = { id: 1, name: "Old Name", price: 100, stock: 50, updatedAt: 100 };
       const remote = { id: 1, name: "New Name", price: 150, stock: 30, updatedAt: 200 };
 
-      const result = mergeProducts(local, remote);
+      const result = mergeProducts(local, remote) as any;
 
       expect(result.name).toBe("New Name");
       expect(result.price).toBe(150);
-      expect(result.stock).toBe(50); // Local stock preserved
+      expect(result.stock).toBe(50);
       expect(result.updatedAt).toBe(200);
     });
   });
