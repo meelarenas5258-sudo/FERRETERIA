@@ -138,6 +138,7 @@ export default function TabLayout() {
             tabBarStyle: {
               paddingTop: 8,
               paddingBottom: bottomPadding,
+              paddingHorizontal: 0,
               height: tabBarHeight,
               backgroundColor: colors.surface,
               borderTopColor: colors.border,
@@ -148,29 +149,33 @@ export default function TabLayout() {
           <Tabs.Screen
             name="index"
             options={{
-              title: "Catálogo",
-              tabBarIcon: ({ color }) => <IconSymbol size={26} name="house.fill" color={color} />,
+              title: "",
+              tabBarLabel: "",
+              tabBarIcon: ({ color }) => <IconSymbol size={24} name="house.fill" color={color} />,
             }}
           />
           <Tabs.Screen
             name="cart"
             options={{
-              title: "Carrito",
+              title: "",
+              tabBarLabel: "",
               tabBarIcon: CartTabIcon,
             }}
           />
           <Tabs.Screen
             name="invoicing"
             options={{
-              title: "Facturación",
-              tabBarIcon: ({ color }) => <IconSymbol size={26} name="doc.fill" color={color} />,
+              title: "",
+              tabBarLabel: "",
+              tabBarIcon: ({ color }) => <IconSymbol size={24} name="doc.fill" color={color} />,
             }}
           />
           <Tabs.Screen
             name="reports"
             options={{
-              title: "Reportes",
-              tabBarIcon: ({ color }) => <IconSymbol size={26} name="chart.bar.fill" color={color} />,
+              title: "",
+              tabBarLabel: "",
+              tabBarIcon: ({ color }) => <IconSymbol size={24} name="chart.bar.fill" color={color} />,
             }}
           />
         </Tabs>
@@ -184,9 +189,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+    minHeight: 56,
   },
   hamburgerBtn: {
     width: 36,
@@ -222,10 +228,11 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     flex: 1,
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: "700",
     color: "#fff",
     textAlign: "center",
+    marginHorizontal: 8,
   },
   syncIndicator: {
     width: 32,

@@ -355,3 +355,24 @@
 - [ ] Feedback de venta completada (confetti/celebration)
 - [ ] Animación de sincronización (sync indicator)
 - [ ] Feedback de error con shake animation
+
+
+## v2.3 — Diseño Profesional y Responsive
+
+### Header y Layout
+- [ ] Ajustar alineación del título en header
+- [ ] Implementar responsive design para diferentes tamaños de pantalla
+- [ ] Fijar espaciado consistente en todo el app
+- [ ] Mejorar contraste y legibilidad de texto
+
+### Tab Bar
+- [ ] Mostrar solo iconos en tab bar (sin etiquetas de texto)
+- [ ] Reducir altura del tab bar
+- [ ] Posicionar correctamente los 4 tabs principales
+- [ ] Agregar animación de transición entre tabs
+
+### Componentes
+- [ ] Ajustar tamaño de cards para diferentes pantallas
+- [ ] Mejorar padding y margins en listas
+- [ ] Hacer botones más grandes y accesibles
+- [ ] Optimizar tamaño de fuentes para legibilidad
