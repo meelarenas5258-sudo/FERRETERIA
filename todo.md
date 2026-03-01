@@ -324,3 +324,34 @@
 - [ ] Optimizar re-renders en ProductsContext
 - [ ] Memoizar componentes pesados
 - [ ] Reducir tamaño de bundle
+
+
+## v2.2 — Animaciones Completas
+
+### Utilidades de Animación
+- [ ] Crear lib/animations.ts con animaciones reutilizables
+- [ ] Implementar spring animations para transiciones fluidas
+- [ ] Crear presets de animaciones (fadeIn, slideIn, scaleIn, etc.)
+
+### Transiciones de Pantallas
+- [ ] Animación al cambiar entre tabs (fade/slide)
+- [ ] Animación al abrir/cerrar drawer (spring)
+- [ ] Animación al navegar entre pantallas
+
+### Componentes Interactivos
+- [ ] Botones con feedback de presión (scale + haptic)
+- [ ] Cards con hover/press animations
+- [ ] Listas con entrada escalonada (staggered)
+- [ ] Selector de cliente con animación de modal
+
+### Indicadores Visuales
+- [ ] Spinner animado para loading
+- [ ] Progress bar con animación fluida
+- [ ] Skeleton loading para contenido
+- [ ] Badge de notificaciones con pulse
+
+### Micro-interacciones
+- [ ] Confirmación de agregar al carrito (checkmark)
+- [ ] Feedback de venta completada (confetti/celebration)
+- [ ] Animación de sincronización (sync indicator)
+- [ ] Feedback de error con shake animation
